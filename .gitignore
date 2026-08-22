@@ -4,4 +4,5 @@ node_modules/
 .env.local
 CHECKLIST.md
 plan.md
+PITCH.md
 indexer/
