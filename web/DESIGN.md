@@ -1,181 +1,190 @@
-# Design system - Reputation Slasher landing page
+# Design system — Reputation Slasher
 
-Source of truth for `src/app/page.tsx` (and anything else on the marketing
-surface). The interactive demo at `src/app/app/page.tsx` is a separate
-"console" surface and keeps its own dark theme - this file governs the
-landing page only. Update this file first when the design changes; the code
-should always match what's written here.
+Source of truth for `src/app/page.tsx` (landing) and `src/app/app/page.tsx`
+(demo console) — both share one system. Update this file when the design
+changes; the code should always match what's written here.
 
-## Research
-
-Reviewed three live sites for framing, animation, and typographic patterns
-(not colors/copy to lift verbatim - patterns to adapt):
-
-- **phantom.app** - huge display type (~84px, tight tracking), one soft
-  full-bleed hero card instead of a bare background, horizontal carousel of
-  feature cards where each card is a *different* fill (lavender / black /
-  light gray) rather than one repeated card style, pill buttons everywhere,
-  small eyebrow line above the headline.
-- **crossmint.com** - white base, a single accent color used sparingly (their
-  green, `rgb(0,199,104)`), one accent-colored word inside an otherwise
-  black-ink headline, a pill "New · ..." announcement badge, a 4-column bento
-  grid of product cards (light gray fill, small mock-UI screenshot pinned at
-  the card's bottom edge), a trusted-by logo strip, 12px button radius.
-- **aave.com** - alternating full-bleed sections (white → black → white),
-  each with its own eyebrow (icon + label), a headline that mixes plain
-  sans-serif with one *italic* accent word, generous whitespace, pill CTAs
-  (one solid, one tinted/ghost), a live ticking number as a liveliness
-  detail, phone-mockup screenshots to make abstract product concepts
-  concrete.
-
-**Common thread across all three:** an eyebrow badge → big headline with
-exactly one visually distinct "signature" word → short subtext → 1-2 pill
-CTAs, then alternating full-bleed sections (not one long uniform-background
-page), bento-style cards over bulleted lists, and real product detail (mock
-UI, logos, numbers) instead of stock icons.
-
-**Revision 2** - a follow-up pass studied phantom.app specifically (via
-`/clone-website` in research-only mode) for structure and motion that the v1
-static-grid version didn't capture: its fixed pill navbar, its link-column
-footer, its click-arrow card carousel with cycling per-card fills, and its
-scroll-reveal entrances. Those patterns are now adopted below (see
-**Navbar**, **Footer**, **Card carousel**, **Scroll reveal**) - this
-superseded the v1 "no carousel" non-goal. Colors and copy stayed ours; only
-the structural/interaction/animation patterns were adapted, per the same
-"adapt, don't lift" rule as the original three-site research.
-
-## What we discarded
-
-The old landing page was a single uniform `zinc-950` dark page with violet
-buttons - visually identical to the demo console, so the two pages read as
-one long screen. That theme is gone from the landing page. The demo console
-keeps it (it suits a "terminal"/live-transaction feel).
-
-The v1 redesign's eyebrow badge had a small colored dot before the label
-(`● THE PROBLEM`). Revision 2 dropped the dot - plain uppercase text in the
-pill reads cleaner and doesn't compete with the accent color used elsewhere.
+**Inspiration:** phantom.app (huge display type, one gradient/video hero
+panel, click-and-scroll card carousels with a per-carousel 3-color cycle,
+scroll-crossfaded page background), crossmint.com (one sparing accent color,
+bento cards), aave.com (pill CTAs, one signature word per headline). Adapted
+patterns, not colors/copy.
 
 ## Tokens
 
 | Token | Value | Notes |
 |---|---|---|
-| `--ink` | `#0a0a0a` | Primary text on light sections |
-| `--paper` | `#fafaf9` | Light section background (not pure white - warmer, like Crossmint's off-white) |
-| `--paper-raised` | `#f3f2ef` | Bento card fill on light sections |
-| `--void` | `#0a0a0a` | Dark section background (bookend sections) |
-| `--void-raised` | `#171717` | Card fill on dark sections |
-| `--accent` | `#6d5ef8` | Single signature accent (indigo-violet, kept from the protocol's existing violet identity, tuned closer to Aave's accent) |
+| `--ink` | `#0a0a0a` | Body/heading text; also the hover fill for primary buttons |
+| `--paper` | `#fafaf9` | Page background |
+| `--paper-raised` | `#f3f2ef` | Card fill (neutral cards, one of the 3 carousel fills) |
+| `--accent` | `#6d5ef8` | Primary brand color — default fill for every primary button |
 | `--accent-ink` | `#ffffff` | Text on accent-filled surfaces |
-| `--danger` | `#ff5d5d` | Reserved for the "attack" framing only |
-| `--ok` | `#00c768` | Reserved for the "fix" framing only |
+| Dark zone | `#1d1730` | Crossfade target for the Problem/Closing-CTA/Footer sections (see Background crossfade) |
+| Danger (sparing) | `red-200`/`red-600` ghost | The one reserved semantic color — attack/adversarial actions and the `Slashed` status only |
 
-Fonts: `Geist Sans` (nav, body, small text) + `Geist Mono` (code chips,
-addresses) + `Space Grotesk` as `--font-display` (headlines only), all via
-`next/font/google` in `layout.tsx`. Phantom mixes a huge custom display face
-against small body/nav text ("somewhere big, somewhere small") - Space
-Grotesk gives us that same big/small contrast without hotlinking a
-competitor's proprietary web font. Utility class: `font-display` (generated
-by the `--font-display` key in the `@theme inline` block in `globals.css`).
+Primary buttons: **accent fill, ink on hover** (`bg-[#6d5ef8]
+hover:bg-[#0a0a0a]`). No other page-region background besides `--paper` —
+color lives in cards, the nav, and buttons, never a static per-section
+`background` CSS rule (that reads as a hard seam/box, not a design choice).
 
-Radii: pills (`9999px`) for every button and badge. Cards use `24px`
-(`rounded-3xl`) - generous, matching the softness of all three references,
-not the old `rounded-2xl` used uniformly for everything including buttons.
+Fonts: `Geist Sans` (body/nav/small text) + `Geist Mono` (code chips,
+addresses) + `Space Grotesk` as `--font-display` (headlines and both pages'
+`<h1>` only — utility class `font-display`), via `next/font/google`.
 
-Type scale (landing page only):
-- Hero headline: `56px` mobile → `88px` desktop, weight 500-600, tracking `-0.02em`
-- Section headline: `36px` → `48px`
-- Body: `18px`, `text-zinc-600` on light / `text-zinc-400` on dark
-- Eyebrow: `13px`, uppercase, tracked out (`0.08em`), inside a pill badge
+Radii: pills (`9999px`) for every button/badge. Cards `rounded-3xl`. `/app`
+inputs `rounded-xl`, feedback rows `rounded-2xl`.
+
+Type scale (landing): hero `56px`→`88px/96px` weight 500-600 tracking
+`-0.02em`; section headline `36px`→`48px`; body `18px` `text-zinc-600`;
+eyebrow `13px` uppercase tracked `0.08em` in a pill.
 
 ## Component patterns
 
-**Eyebrow badge** - small pill, 1px border, uppercase label, no leading dot
-(see Revision 2 above). Sits above every section headline (hero, problem,
-fix, CTA). Never skip it - it's the connective tissue between sections of
-very different color.
+**Eyebrow badge** — small pill, 1px border, uppercase label, no icon/dot.
+`dark` variant (`border-white/15 text-zinc-400`) for dark-zone sections.
 
-**Signature word** - exactly one word per headline gets accent treatment
-(color or italic), never a whole phrase. Overusing this flattens it.
+**Signature word** — exactly one word per headline gets accent treatment
+(color or italic), never a whole phrase.
 
-**Alternating full-bleed sections** - the page is a stack of full-width
-sections with their own background (paper / void / paper), not one
-continuous canvas. Each section owns its own vertical rhythm
-(`py-24`–`py-32`).
+**Pill button** — solid accent/ink-hover (primary) or 1px-border ghost
+(secondary). Never rectangular on the landing page.
 
-**Pill button** - solid accent (primary) or 1px-border ghost (secondary).
-Never a rectangular button on the landing page.
+**Navbar** (`Nav.tsx`) — fixed, centered, **one element that morphs**
+(not several boxed chips):
+- Top of page (`scrollY ≤ 40`): `border-transparent bg-transparent
+  rounded-none`, `max-w-5xl` — no bounding box at all, just the
+  wordmark/links/CTA floating on the page.
+- Scrolled (`scrollY > 40`): `rounded-full border-black/[0.06]
+  bg-white/70 backdrop-blur-2xl shadow-[...]`, `max-w-2xl` — one glass pill.
+- One `transition-[margin,max-width,border-radius,border-color,
+  background-color,padding,box-shadow,backdrop-filter] duration-500
+  ease-[cubic-bezier(0.16,1,0.3,1)]` drives the whole morph. Reference
+  implementation: `~/Dev/Web2/Innernode/src/components/SiteNav.tsx`.
 
-**Navbar** (from phantom.app) - `<header>` is `fixed inset-x-0 top-0 z-50`,
-centered, containing one pill (`rounded-full`, `bg-white/75`,
-`backdrop-blur-md`, subtle shadow) holding: wordmark → anchor nav links
-(`#problem` / `#mechanism` / `#contracts`) → GitHub link → solid dark
-"Launch demo" pill. It does not shrink or restyle on scroll (Phantom's
-doesn't either - its nav is `position: fixed` with a static pill, no
-scroll listener). The white/75 + blur keeps it legible floating over both
-`paper` and `void` sections. Section headings need enough top padding
-(`pt-32`/`pt-40` on the hero) to clear the floating pill.
+**Card carousel** (`CardCarousel.tsx`) — a genuine `overflow-x-auto`
+scroll container (`snap-x snap-mandatory`, scrollbar hidden); trackpad/
+touch/drag all work natively. Prev/next arrows call `scrollBy` and derive
+their disabled state from a `scroll` listener — they're a convenience on
+top of native scroll, not the only way to move. No border on arrow buttons
+ever: disabled = transparent + `opacity-40`; enabled = solid filled
+light-tint circle (`bg-[#6d5ef8]/15`, or `bg-white/15` via the `dark` prop
+in dark-zone sections). The whole arrow row hides itself
+(`canScroll = !(atStart && atEnd)`) when every card already fits.
 
-**Card carousel** (from phantom.app, adapted - see `CardCarousel.tsx`) -
-Phantom's feature-card row is **click-driven, not scroll-driven**: a
-`translateX` slide with a CSS transition (~500ms ease-out), triggered only
-by prev/next arrow buttons in the section's top-right corner, never by
-native horizontal scroll or drag. Cards cycle through exactly 3 fills in a
-fixed rotation (Phantom: lavender / black / light-gray). We reuse that
-3-cycle with our own tokens: `accent` / `void` / `paper-raised`. Each card is
-`rounded-3xl`, fixed width (`min(85vw, 420px)`) so the next card visibly
-peeks at the container edge, and lifts slightly on hover
-(`hover:-translate-y-1`, 300ms). Arrow buttons disable (`opacity-30`) at
-either end instead of wrapping. Used for both the Problem stats and the
-Mechanism steps - the same component, so both sections move identically.
-The mono "chip" naming a real Solidity function (`submitFeedback()`, etc.)
-inside each Mechanism card is our stand-in for Crossmint's mock-UI
-screenshots - real detail, not decoration.
+Cards: `min-w-[260px] max-w-[420px] flex-1` (not a fixed width) — when a
+row's minimums fit the container, flexbox grows them to fill it evenly with
+no cropped edge; when they don't, the row genuinely overflows. Track uses
+`[justify-content:safe_center]` (raw arbitrary-property syntax — Tailwind's
+`justify-[safe_center]` utility silently emits no CSS at all, verify in the
+built output if this ever changes) — **plain `justify-center` is wrong
+here**: centering an overflowing flex row makes browsers clip the start-side
+overflow entirely (unreachable by scroll, not just visually cut), which
+strands the leftmost card on narrow screens. `safe` centers only when it
+won't strand content, falling back to normal start-alignment otherwise.
+The carousel wrapper bleeds full-width (`w-screen ml-[calc(50%-50vw)]
+mr-[calc(50%-50vw)]`) so an overflow crop lands at the true viewport edge,
+not an arbitrary interior column boundary.
 
-**Scroll reveal** (from phantom.app-style entrances, see `Reveal.tsx`) -
-every headline, paragraph, and card group is wrapped in a client component
-that starts at `opacity-0 translate-y-6` and animates to
-`opacity-100 translate-y-0` (700ms ease-out) the first time it crosses 15%
-into the viewport (`IntersectionObserver`, fires once, no replay). Adjacent
-elements in the same section stagger via a `delay` prop (0ms, 80ms, 160ms,
-...) so a section's content arrives as a sequence, not a single flash. This
-also covers the hero, which is in-viewport at load - the observer fires
-immediately on mount there, so it reads as a load-in rather than a
-scroll-in.
+Each card: `rounded-3xl`, `min-h-[220px]`, `relative overflow-hidden`,
+two-tone `bg-gradient-to-br` fill (not flat — flat reads cheap), a
+`noise.png` overlay (`absolute inset-0 opacity-[0.07] mix-blend-overlay`,
+tiled 300px, needs the card's own `overflow-hidden` to clip to the rounded
+corners; content needs `relative z-10` to paint above it). Hover:
+`-translate-y-2 hover:shadow-xl`; track needs `pt-2 pb-6` so the lift has
+room to render. Two palettes, same brand hue, different weighting:
+`PALETTE_BOLD` (accent/black/paper-raised, Problem) and `PALETTE_COOL`
+(light accent tint/deep accent/paper-raised, Mechanism) — this per-carousel
+color cycling (not a page-background change) is phantom.app's actual
+"color varies by section" mechanism.
 
-**Footer** (from phantom.app) - link columns, not a single closing line: a
-brand blurb column plus 2-3 short columns of plain links (Product /
-Resources / Network here), transparent background matching the section
-above it (`void`), a hairline divider, then a one-line copyright row. No nav
-repeat, no newsletter signup (we have no email capture to justify one).
+**Scroll reveal** (`Reveal.tsx`) — starts `opacity-0 translate-y-6`,
+animates to `opacity-100 translate-y-0` (700ms ease-out) the first time it
+crosses 15% into the viewport (`IntersectionObserver`, fires once). Stagger
+via a `delay` prop. Covers the hero too (fires on mount there).
 
-## Page structure (top to bottom)
+**Whole-page background crossfade** (`ScrollTheme.tsx`) — wraps the entire
+page body in one `<div>` with inline `backgroundColor` + `transition-colors
+duration-500`. An `IntersectionObserver` with `rootMargin: "-50% 0px -50%
+0px"` and `threshold: 0` pins a single trigger line at the viewport's
+vertical center; whichever `[data-bg="<color>"]` section currently contains
+that line writes its color to the wrapper. (Do not compare
+`intersectionRatio` across multiple thresholds instead — two adjacent
+sections can have close, both-changing ratios near a boundary, which
+flickers.) This is a direct port of phantom.app's own mechanism (confirmed:
+`<html>`'s `background-color` itself crossfades there, `transition:
+background-color 0.4s`, driven by scroll position — not a static
+per-section CSS background). Current zones in `page.tsx`: `--paper` (Hero,
+Mechanism, Contracts) and the dark zone `#1d1730` (Problem, Closing CTA,
+Footer — Footer shares the CTA's zone so the page doesn't flash light right
+before the end). Each dark-zone section sets its own light-on-dark text;
+the crossfade only ever touches the shared canvas.
 
-1. **Navbar** (fixed, floats over everything) - see Navbar pattern above.
-2. **Hero** (paper) - eyebrow ("Live on Monad Testnet"), `font-display`
-   headline with one accent word, subtext, two pill CTAs (Launch demo /
-   Read the writeup). All four reveal in sequence on load.
-3. **Problem** (void, full-bleed, `id="problem"`) - eyebrow ("The problem"),
-   headline stating the attack cost, then a card carousel of the paper's
-   3 findings (stat-led cards, no body chip).
-4. **The fix** (paper, `id="mechanism"`) - eyebrow ("The mechanism"),
-   headline, a card carousel of the 4 mechanism steps, each with a mono chip
-   naming the actual Solidity function/state variable.
-5. **Contracts** (`--paper-raised` strip, `id="contracts"`) - trust strip:
-   3 rows, contract name + monospace address linking to Monadscan. Not a
-   carousel - it's a scannable list, not a set of visually distinct cards.
-6. **Closing CTA** (void, full-bleed, bookend to match Problem) - short line,
-   one large pill CTA back to the demo.
-7. **Footer** (void, continues the closing CTA's background) - link columns,
-   see Footer pattern above.
+**Footer** — link columns (brand blurb + Product/Resources/Network), same
+background as the rest of the page, separated by a `border-t border-black/5`
+hairline only. No newsletter signup.
+
+**Step rail** (`/app` only) — a numbered circular badge (`bg-[#6d5ef8]
+text-white`) per step, connected by a `w-px bg-black/10` vertical line,
+content in a `rounded-3xl` card to the right.
+
+**Inline hints** (`/app` only, `Hint` component) — `text-xs text-zinc-500`
+under a field/button group, sourced from the README's step-by-step
+walkthrough (what a field means, a button's actual on-chain effect, a
+value's scale, what happens to a stake).
+
+## Page structure — landing (top to bottom)
+
+Every section sits on the same `--paper`/dark-zone crossfade canvas — none
+have their own static background. The one inset color zone is the Hero
+panel (below); nothing else gets one.
+
+1. **Navbar** (fixed, floats over everything).
+2. **Hero** — a `rounded-[32px]` gradient panel (`from-[#8b7ffa]
+   via-[#6d5ef8] to-[#0a0a0a]`, standing in for phantom.app's video, inset
+   from the viewport, spans the content column) holding: eyebrow, white
+   headline with one italic word, white/75 subtext, two pill CTAs (white
+   solid / white ghost). All reveal in sequence on load.
+3. **Problem** (`id="problem"`, dark zone) — eyebrow, headline, a card
+   carousel of the paper's 3 findings (`PALETTE_BOLD`, `dark` arrows).
+4. **The fix** (`id="mechanism"`, paper) — eyebrow, headline, a card
+   carousel of the 4 mechanism steps (`PALETTE_COOL`), each with a mono
+   chip naming the real Solidity function/state variable.
+5. **Contracts** (`id="contracts"`, paper) — a bounded `rounded-3xl
+   bg-[#f3f2ef]` card (not a full-width strip): 3 rows, contract name +
+   monospace address linking to Monadscan.
+6. **Closing CTA** (dark zone) — short line, one large pill CTA.
+7. **Footer** (dark zone) — link columns.
+
+## `/app` (demo console)
+
+Same `--paper`/`--ink`/`--accent` system and `font-display` as the landing
+page, wired into a numbered step rail (Register → Replay the attack → The
+fix → Session log → Recent on-chain activity) with inline `Hint`s.
+
+Palette is deliberately narrow — ink + paper + paper-raised + accent purple
+(+ shades) + **one** muted red, matching the landing page's discipline
+rather than a separate wider one:
+- All step cards share the same neutral fill (`border-black/10
+  bg-[#f3f2ef]`) — no colored card backgrounds.
+- Accent purple covers every "proceeds normally" action: Attest, Submit
+  staked review (+80), Finalize, Resolve dispute, Connect wallet.
+- Dispute is a plain neutral ghost (`border-black/15 text-zinc-700`) — it's
+  a game-theoretic action, not inherently bad.
+- The one reserved red (`border-red-200 text-red-600 hover:bg-red-50`
+  ghost, never a solid fill) marks the two actually-bad actions (the free
+  and staked fake reviews) and the `Slashed` status pill.
+- Status pills: `Pending`/`Disputed` are plain neutral zinc (in-progress,
+  not good or bad); `Finalized` gets the accent-purple tint (good outcome);
+  `Slashed` keeps the one red (bad outcome).
 
 ## Non-goals
 
-- No fabricated live/animated counters (Aave's ticking earnings number) -
-  we don't have a real live feed to justify one, and a fake one would be
-  dishonest for a security-focused product.
-- No animation library (Framer Motion, GSAP) - the carousel is a few lines
-  of `useState` + a CSS `transform` transition; the reveal is one
-  `IntersectionObserver` hook. Neither needed a dependency.
-- The navbar does not restyle on scroll - matching phantom.app's actual
-  behavior (confirmed via computed styles: it's `position: fixed` with no
-  scroll listener), not an oversight.
+- No fabricated live/animated counters (e.g. a ticking earnings number) —
+  no real live feed to justify one, and a fake one would be dishonest for a
+  security-focused product.
+- No animation library (Framer Motion, GSAP) — the carousel is `useState` +
+  a CSS transform transition; reveal and nav scroll state are each one
+  small hook referencing our exact tokens directly.
+- No static per-section `background` CSS on a `<section>` — a section may
+  only change the shared canvas via `data-bg` + `ScrollTheme`'s crossfade,
+  never its own fixed `bg-*` class.

@@ -18,12 +18,16 @@ const identityAbi = identityAbiJson as Abi;
 const reputationAbi = reputationAbiJson as Abi;
 const stakedAbi = stakedAbiJson as Abi;
 
+// Two colors do the work here, matching the landing page's palette: the
+// accent purple for a good/normal outcome, and one muted red reserved for
+// the single genuinely bad outcome. Pending/Disputed are just neutral
+// "in progress" states — they don't need their own hue.
 const STATUS_LABELS = ["Pending", "Finalized", "Disputed", "Slashed"] as const;
 const STATUS_PILL: Record<string, string> = {
-  Pending: "bg-amber-50 text-amber-700 border-amber-200",
-  Finalized: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Disputed: "bg-orange-50 text-orange-700 border-orange-200",
-  Slashed: "bg-red-50 text-red-700 border-red-200",
+  Pending: "bg-zinc-100 text-zinc-600 border-zinc-200",
+  Finalized: "bg-[#6d5ef8]/10 text-[#6d5ef8] border-[#6d5ef8]/20",
+  Disputed: "bg-zinc-100 text-zinc-600 border-zinc-200",
+  Slashed: "bg-red-50 text-red-600 border-red-200",
 };
 const STATUS_HINT: Record<string, string> = {
   Pending: "Visible, not yet counted — sits in its challenge window.",
@@ -445,7 +449,7 @@ export default function Home() {
             )}
           </Step>
 
-          <Step n={2} accent="border-red-200 bg-red-50/60">
+          <Step n={2}>
             <h2 className="text-lg font-medium">Replay the attack (naive ReputationRegistry)</h2>
             <p className="mt-1 text-sm text-zinc-600">
               Anyone can post a signed score with zero stake and zero real interaction — the ERC-8004
@@ -454,7 +458,7 @@ export default function Home() {
             <button
               disabled={!isConnected || agentId === null || busy !== null}
               onClick={giveFakeFeedback}
-              className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-red-500"
+              className="mt-4 rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 disabled:opacity-40 hover:bg-red-50"
             >
               Post fake 5-star review (free)
             </button>
@@ -467,7 +471,7 @@ export default function Home() {
             )}
           </Step>
 
-          <Step n={3} accent="border-emerald-200 bg-emerald-50/60">
+          <Step n={3}>
             <h2 className="text-lg font-medium">The fix: stake, dispute, slash</h2>
             <p className="mt-1 text-sm text-zinc-600">
               A reviewer bonds {minStake ? formatEther(minStake) : "…"} MON to post feedback. It sits Pending
@@ -479,21 +483,21 @@ export default function Home() {
               <button
                 disabled={!isConnected || agentId === null || busy !== null}
                 onClick={() => address && attestInteraction(address)}
-                className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 disabled:opacity-40 hover:bg-emerald-100/60"
+                className="rounded-xl border border-[#6d5ef8]/30 px-4 py-2 text-sm font-medium text-[#6d5ef8] disabled:opacity-40 hover:bg-[#6d5ef8]/10"
               >
                 Attest my own interaction (as agent owner)
               </button>
               <button
                 disabled={!isConnected || agentId === null || busy !== null || minStake === null}
                 onClick={() => submitFeedback(80)}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-emerald-500"
+                className="rounded-xl bg-[#6d5ef8] px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-[#0a0a0a]"
               >
                 Submit staked review (+80)
               </button>
               <button
                 disabled={!isConnected || agentId === null || busy !== null || minStake === null}
                 onClick={() => submitFeedback(100)}
-                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-red-500"
+                className="rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 disabled:opacity-40 hover:bg-red-50"
               >
                 Submit staked fake review (+100, no attestation)
               </button>
@@ -534,10 +538,10 @@ export default function Home() {
                           {!canFinalize && (
                             <span className="text-xs text-zinc-400">unlocks in {formatDuration(remaining)}</span>
                           )}
-                          <button onClick={() => disputeFeedback(id)} disabled={busy !== null} className="rounded-lg border border-orange-500 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-50">
+                          <button onClick={() => disputeFeedback(id)} disabled={busy !== null} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-black/5">
                             Dispute
                           </button>
-                          <button onClick={() => finalizeFeedback(id)} disabled={busy !== null || !canFinalize} className="rounded-lg border border-emerald-600 px-3 py-1.5 text-xs font-medium text-emerald-700 disabled:opacity-30 hover:bg-emerald-50">
+                          <button onClick={() => finalizeFeedback(id)} disabled={busy !== null || !canFinalize} className="rounded-lg border border-[#6d5ef8]/30 px-3 py-1.5 text-xs font-medium text-[#6d5ef8] disabled:opacity-30 hover:bg-[#6d5ef8]/10">
                             Finalize
                           </button>
                         </>
@@ -586,7 +590,9 @@ export default function Home() {
           <Step n={5} last>
             <h2 className="text-lg font-medium">Recent on-chain activity</h2>
             <p className="mt-1 text-sm text-zinc-600">
-              Read directly from the last ~5,000 blocks (~33 min) on-chain
+              Read directly from the last ~3,000 blocks (~20 min) on-chain — not this
+              browser&apos;s local state. Older activity is still permanently on-chain, just outside
+              this recency window.
             </p>
             {chainActivity ? (
               <div className="mt-4 flex flex-wrap gap-6">
