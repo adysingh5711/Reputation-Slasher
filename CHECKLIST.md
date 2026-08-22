@@ -9,7 +9,10 @@ Tracking implementation of `plan.md` §4 Tier 0 scope. Checked off as each step 
 - [x] Minimal ERC-8004 Reputation Registry (giveFeedback / getSummary)
 - [x] `StakedReputation.sol` — stake-to-review, challenge window, dispute, slash, lazy decay view (zero external code, our actual innovation)
 - [x] Foundry tests: happy path (stake → finalize) and attack path (fake review → dispute → slash)
-- [ ] Contracts deployed to Monad Testnet (blocked: waiting on Alchemy Agent Wallet session from user)
+- [x] Contracts deployed to Monad Testnet via Alchemy Agent Wallet session + CreateX CREATE2
+  - IdentityRegistry: `0x4B2f87d6AfF55cc5D57D449F1B6b5e3F48367042`
+  - ReputationRegistry: `0x2cf73cfBca6A6d642012025e07DA7DBB6392386c`
+  - StakedReputation: `0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13`
 - [ ] Contracts verified on Monad explorer
 - [x] Frontend scaffolded (Next.js + wagmi), wired to contracts via env vars
 - [x] Frontend flow: register agent → stake feedback → replay fake review → dispute → slash → decayed score display
