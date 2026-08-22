@@ -2,13 +2,13 @@
 
 Tracking implementation of `plan.md` §4 Tier 0 scope. Checked off as each step lands.
 
-- [ ] Repo scaffolded (contracts/ + web/), git initialized
-- [ ] Foundry project set up for Monad testnet (chain 10143)
-- [ ] OpenZeppelin contracts installed as dependency
-- [ ] Minimal ERC-8004 Identity Registry (ERC-721 + agentURI)
-- [ ] Minimal ERC-8004 Reputation Registry (giveFeedback / getSummary)
-- [ ] `StakedReputation.sol` — stake-to-review, challenge window, dispute, slash, lazy decay view (zero external code, our actual innovation)
-- [ ] Foundry tests: happy path (stake → finalize) and attack path (fake review → dispute → slash)
+- [x] Repo scaffolded (contracts/ + web/), git initialized
+- [x] Foundry project set up for Monad testnet (chain 10143)
+- [x] OpenZeppelin contracts installed as dependency
+- [x] Minimal ERC-8004 Identity Registry (ERC-721 + agentURI)
+- [x] Minimal ERC-8004 Reputation Registry (giveFeedback / getSummary)
+- [x] `StakedReputation.sol` — stake-to-review, challenge window, dispute, slash, lazy decay view (zero external code, our actual innovation)
+- [x] Foundry tests: happy path (stake → finalize) and attack path (fake review → dispute → slash)
 - [ ] Contracts deployed to Monad Testnet
 - [ ] Contracts verified on Monad explorer
 - [ ] Frontend scaffolded (Next.js + wagmi), wired to deployed contracts
