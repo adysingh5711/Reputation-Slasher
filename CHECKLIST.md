@@ -9,10 +9,10 @@ Tracking implementation of `plan.md` §4 Tier 0 scope. Checked off as each step 
 - [x] Minimal ERC-8004 Reputation Registry (giveFeedback / getSummary)
 - [x] `StakedReputation.sol` — stake-to-review, challenge window, dispute, slash, lazy decay view (zero external code, our actual innovation)
 - [x] Foundry tests: happy path (stake → finalize) and attack path (fake review → dispute → slash)
-- [ ] Contracts deployed to Monad Testnet
+- [ ] Contracts deployed to Monad Testnet (blocked: waiting on Alchemy Agent Wallet session from user)
 - [ ] Contracts verified on Monad explorer
-- [ ] Frontend scaffolded (Next.js + wagmi), wired to deployed contracts
-- [ ] Frontend flow: register agent → stake feedback → replay fake review → dispute → slash → decayed score display
+- [x] Frontend scaffolded (Next.js + wagmi), wired to contracts via env vars
+- [x] Frontend flow: register agent → stake feedback → replay fake review → dispute → slash → decayed score display
 - [ ] Frontend publicly hosted
 - [ ] README: live URL, contract addresses, chain ID/RPC, reproduction steps, arXiv-grounded mechanism explanation
 - [ ] `.monskills` metadata file
