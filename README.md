@@ -32,43 +32,11 @@ An AI agent is software that acts on its own - books things, pays for things, ne
 - A **testnet** is a free practice copy of a blockchain, where the currency is worthless on purpose so people can build and break things without risking real money. Everything here runs on Monad's testnet.
 - **Gas** is the small fee - paid in MON here - that every on-chain action costs. Pennies' worth on a testnet, since the MON itself is free from a faucet.
 
-**What's actually broken?**
-Imagine online reviews where anyone can post a glowing 5-star review for a product they've never touched, for a fraction of a cent, with no way to ever undo it. That's the current state of ERC-8004's reputation system: a research paper (linked below) found that a single crafted entry can move any AI agent's public score to any number you want, for about half a cent, with zero requirement that you ever actually used the agent. That's the specific bug this project targets.
-
 **So what do "staking" and "slashing" mean?**
 - **Staking** means putting down a small refundable deposit before you're allowed to post a review - like a $20 deposit that comes back once nobody disputes what you said.
 - **Slashing** means losing that deposit because you got caught lying - someone challenged your review, proved you never actually interacted with the agent, and your deposit goes to them instead of back to you.
 
-**What this project actually adds, in one sentence:** a second reputation number, sitting next to ERC-8004's original free-for-all one, where posting a fake review costs a real deposit instead of nothing, and getting caught costs that deposit for good.
-
 With that in place, the rest of this README should read normally.
-
-## What this is
-
-Three permissionless smart contracts, not just a UI:
-
-- `IdentityRegistry.sol` and `ReputationRegistry.sol` - minimal, from-scratch implementations of the ERC-8004 draft standard's identity/reputation interfaces. `ReputationRegistry` is deliberately the naive, unweighted-mean baseline the research below documents as exploitable - it is the vulnerability, reproduced live, not a strawman.
-- `StakedReputation.sol` - the actual contribution: an independent contract, zero external code, that adds staking, a challenge window, owner-attested ground truth, and slashing on top.
-
-All three are deployed and callable by anyone directly on-chain - the Next.js app in `web/` is one client built against them, not the thing itself. That's what makes "protocol" the right word here rather than "app": any wallet, script, or other agent can call `submitFeedback` or `disputeFeedback` without ever touching our frontend. It's a hackathon-scoped protocol, though - no governance, no upgradeability, fixed constants (10-minute challenge window, 7-day decay half-life).
-
-### Is this an upgrade to ERC-8004?
-
-No - ERC-8004 itself is untouched. `StakedReputation.sol` is an **opt-in extension layer**, not a fork or a new version of the standard. The base `IdentityRegistry` / `ReputationRegistry` pair still works exactly as the draft spec defines, naive mean and all - anyone can keep using it standalone, and existing ERC-8004 tooling doesn't break. `StakedReputation` sits beside it: it reads `IdentityRegistry.ownerOf` to confirm an agent exists and to gate who can attest an interaction, but it doesn't modify, wrap, or replace either base registry. A client (a marketplace, an agent directory, another contract) chooses to also check `StakedReputation.getDecayedScore(agentId)` if it wants a manipulation-resistant signal instead of, or alongside, the naive `getSummary()` mean. Think of it the way a credit bureau sits beside a bank rather than replacing the currency - same underlying identity and interaction, a second, harder-to-game trust signal layered on top.
-
-## Core utility
-
-Anywhere something reads an ERC-8004 agent's reputation to decide whether to trust it - a marketplace showing a rating, a payment flow deciding whether to route a task to an agent - that decision is only as good as the number it's reading. Right now that number is a free-to-fake average. `StakedReputation` gives the same decision a second number that costs real money to fake and gets automatically discounted the moment a lie is caught. It's a trust check, not a UI.
-
-## How someone could use it going forward
-
-- **Point a marketplace or directory at it.** Instead of (or alongside) the raw ERC-8004 average, an agent listing page calls `getDecayedScore(agentId)` and shows that instead - same agent, harder-to-fake number.
-- **Gate a decision on it.** Before paying an agent or handing it a task, check its score first, the way you'd check a credit score before extending credit.
-- **Wire it to real payment receipts.** Right now `attestInteraction` is called by the agent owner by hand, as a stand-in for "a real interaction happened." The natural next step is having it fire automatically off a real x402 payment receipt, so nobody has to click anything.
-- **Reuse the pattern outside agents entirely.** Stake-to-post, dispute, slash isn't agent-specific - the same three contracts work for any "anyone can claim anything for free" problem: product reviews, freelance ratings, any feedback system that needs a cost to lying.
-- **Deploy your own copy.** `StakedReputation` only needs an `IdentityRegistry` address in its constructor - any team can point their own instance at their own identity registry without asking us for anything.
-
-What's still missing before any of that is production-ready: real receipt-based attestation instead of self-report, Sybil-aware credibility (not just one address at a time), configurable stake/timing per market instead of fixed constants, and a mainnet deployment.
 
 ## The problem
 
@@ -78,13 +46,69 @@ What's still missing before any of that is production-ready: real receipt-based 
 - A single crafted feedback entry can move any agent's reputation score to any target value. Why: the Reputation Registry averages every review it's ever received with a plain arithmetic mean, and a plain mean has "zero breakdown point" - a fancy way of saying even one extreme fake entry can drag the whole average wherever you want, since nothing caps how much influence a single review can have. Median cost to do this: **$0.0027 on Base** (that's a third of a cent).
 - 59-91% of reviewer wallets show coordinated Sybil behavior - "Sybil" means one person quietly controlling many wallets and using them to look like many independent reviewers agreeing with each other, when it's really just one actor talking to itself.
 
-The base ERC-8004 spec has no cost to lie, no link between feedback and a real interaction, and no on-chain consequence for being caught. `StakedReputation.sol` fixes exactly those three gaps, layered on top of the standard registries rather than replacing them.
+In plain terms: imagine online reviews where anyone can post a glowing 5-star review for a product they've never touched, for a fraction of a cent, with no way to ever undo it. The base ERC-8004 spec has no cost to lie, no link between feedback and a real interaction, and no on-chain consequence for being caught. `StakedReputation.sol` - this project's actual contribution - fixes exactly those three gaps, layered on top of the standard registries rather than replacing them: a second reputation number where posting a fake review costs a real deposit instead of nothing, and getting caught costs that deposit for good.
 
-## The mechanism
+## What this is
+
+Three permissionless smart contracts, not just a UI:
+
+- `IdentityRegistry.sol` and `ReputationRegistry.sol` - minimal, from-scratch implementations of the ERC-8004 draft standard. `ReputationRegistry` is deliberately the naive, unweighted-mean baseline described above - the vulnerability, reproduced live, not a strawman.
+- `StakedReputation.sol` - the actual contribution: an independent contract, zero external code, that adds staking, a challenge window, owner-attested ground truth, and slashing on top.
+
+All three are deployed and callable by anyone directly on-chain - the Next.js app in `web/` is one client built against them, not the thing itself. Any wallet, script, or other agent can call `submitFeedback` or `disputeFeedback` without ever touching our frontend, which is what makes "protocol" the right word here rather than "app." It's a hackathon-scoped protocol though - no governance, no upgradeability, fixed constants (10-minute challenge window, 7-day decay half-life).
+
+This is **not** an upgrade to ERC-8004 itself - the standard is untouched. `StakedReputation` is an opt-in extension layer: the base `IdentityRegistry`/`ReputationRegistry` pair still works exactly as the draft spec defines, naive mean and all, and any existing ERC-8004 tooling keeps working unmodified. `StakedReputation` reads `IdentityRegistry.ownerOf` only to confirm an agent exists and to gate who can attest an interaction - it never modifies, wraps, or replaces either base registry. A client that wants a harder-to-game signal calls `StakedReputation.getDecayedScore(agentId)` instead of, or alongside, the naive `getSummary()` mean - the way a credit bureau sits beside a bank rather than replacing the currency.
+
+## The actors
+
+Everything above, as one sequence: who does what, in what order, and what happens on each fork.
+
+```mermaid
+sequenceDiagram
+    actor Attacker
+    actor Owner as Agent Owner
+    actor Reviewer
+    actor Disputer
+    participant Identity as IdentityRegistry
+    participant Naive as ReputationRegistry (naive)
+    participant Staked as StakedReputation
+
+    Owner->>Identity: register(agentURI)
+    Identity-->>Owner: agentId (ERC-721 minted)
+
+    Note over Attacker,Naive: The vulnerability (arXiv 2606.26028) - reproduced live
+    Attacker->>Naive: giveFeedback(agentId, 100) - no stake, no proof of use
+    Naive->>Naive: naive mean = 100, instantly, for a third of a cent
+
+    Note over Owner,Staked: The fix
+    Owner->>Staked: attestInteraction(agentId, Reviewer)
+    Note right of Staked: ground truth - only the real agent owner can do this
+
+    Reviewer->>Staked: submitFeedback(agentId, value) + stake
+    Note over Staked: entry is Pending for a 10-minute challenge window
+
+    alt Nobody disputes
+        Reviewer->>Staked: finalizeFeedback(id)
+        Staked->>Reviewer: stake refunded
+        Note over Staked: score updated (decaying aggregate)
+    else Disputer challenges within the window
+        Disputer->>Staked: disputeFeedback(id) + matching stake
+        Disputer->>Staked: resolveDispute(id)
+        alt attestation exists (reviewer was honest)
+            Staked->>Reviewer: own stake + disputer's stake refunded
+            Note over Staked: review finalizes into the score
+        else no attestation (reviewer was lying)
+            Staked->>Disputer: reviewer's stake + own stake, as a bounty
+            Note over Staked: review discarded, reviewerCredibility halved
+        end
+    end
+```
+
+The rest of this section walks through the same flow in prose, with the exact function names and edge cases a diagram can't show.
 
 ### Who actually posts a review?
 
-In the intended real-world flow, the reviewer is whoever just used the agent - the client of an AI agent's service, the same way you'd leave a review after a purchase, not a random third party. The contract itself doesn't enforce that (anyone with MON can call `submitFeedback`), the same way nothing stops a random person from writing an Amazon review for a product they never bought. What changes is the cost and consequence of doing that dishonestly - see the dispute section below.
+In the intended real-world flow, the reviewer is whoever just used the agent - the client of an AI agent's service, the same way you'd leave a review after a purchase, not a random third party. The contract itself doesn't enforce that (anyone with MON can call `submitFeedback`), the same way nothing stops a random person from writing an Amazon review for a product they never bought. What changes is the cost and consequence of doing that dishonestly.
 
 ### How a review gets from "posted" to "counted"
 
@@ -100,7 +124,7 @@ Two outcomes, both settled immediately, on-chain, in `resolveDispute`:
 - **Attestation exists → the reviewer was telling the truth.** Their own stake is refunded, their review finalizes into the score as normal, *and* the disputer's stake is forfeited to them - a bad-faith challenge costs the challenger, not the honest reviewer.
 - **No attestation → the reviewer was lying.** Their stake is forfeited to the disputer as a bounty, the review is thrown out (never enters the score), and their `reviewerCredibility` is halved, discounting every review they post from now on, not just this one.
 
-(Separately, anyone can also independently re-verify any of this after the fact by reading the contract directly - see the `cast call` commands in the walkthrough below. That's a different thing from the on-chain dispute check above: one is the protocol deciding a dispute automatically, the other is a human double-checking the protocol's own state from outside it.)
+Separately, anyone can also independently re-verify any of this after the fact by reading the contract directly - see the `cast call` commands in the walkthrough below. That's a different thing from the on-chain dispute check above: one is the protocol deciding a dispute automatically, the other is a human double-checking the protocol's own state from outside it.
 
 ### So why would anyone bother reviewing, if it costs money?
 
@@ -112,6 +136,18 @@ Once a review is finalized, it doesn't sit at full weight forever. Each agent's 
 
 See `contracts/src/StakedReputation.sol` for the full implementation and `contracts/test/StakedReputation.t.sol` for the happy-path and attack-and-slash tests.
 
+## Where this fits
+
+Anywhere something reads an ERC-8004 agent's reputation to decide whether to trust it, that decision is only as good as the number it's reading. Today that number is free to fake; `StakedReputation` gives the same decision a second number that costs real money to fake and gets automatically discounted the moment a lie is caught. Concretely:
+
+- **An agent marketplace or directory** calls `getDecayedScore(agentId)` instead of (or alongside) the raw ERC-8004 average, and shows that.
+- **A payment or task-routing flow** checks the score before committing, the way you'd check a credit score before extending credit.
+- **`attestInteraction`** - currently a manual owner action - could fire automatically off a real x402 payment receipt instead, closing the loop without anyone clicking anything.
+- **The stake/dispute/slash pattern isn't agent-specific.** The same three contracts work for any "anyone can claim anything for free" problem - product reviews, freelance ratings, any feedback system that needs a cost to lying.
+- **Any team can deploy their own copy.** `StakedReputation` only needs an `IdentityRegistry` address in its constructor - no permission from us required.
+
+What's still missing before any of that is production-ready: real receipt-based attestation instead of self-report (see the incentive gap above, too), Sybil-aware credibility rather than one address at a time, configurable stake/timing per market instead of fixed constants, and a mainnet deployment.
+
 ## Deployed contracts (Monad Testnet, chain ID `10143`)
 
 RPC: `https://testnet-rpc.monad.xyz`
@@ -122,7 +158,7 @@ RPC: `https://testnet-rpc.monad.xyz`
 | ReputationRegistry (naive baseline) | [`0x2cf73cfBca6A6d642012025e07DA7DBB6392386c`](https://testnet.monadscan.com/address/0x2cf73cfBca6A6d642012025e07DA7DBB6392386c) |
 | StakedReputation | [`0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13`](https://testnet.monadscan.com/address/0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13) |
 
-`IdentityRegistry` and `ReputationRegistry` are our own minimal, spec-faithful implementations of the ERC-8004 draft (see `ERC8004SPEC.md` in [erc-8004/erc-8004-contracts](https://github.com/erc-8004/erc-8004-contracts) for the normative interface) - the official reference registries have no deployed bytecode on Monad testnet yet (verified via `cast code`), so we wrote our own rather than depend on an address that doesn't exist on this network. `ReputationRegistry` is deliberately the naive, unweighted-mean baseline the paper documents as vulnerable; `StakedReputation` is the one contract here with zero external code, and is what the demo is about.
+We wrote `IdentityRegistry` and `ReputationRegistry` ourselves rather than depending on ERC-8004's official reference registries, because those have no deployed bytecode on Monad testnet yet (verified via `cast code`) - not because anything needed modifying. See `ERC8004SPEC.md` in [erc-8004/erc-8004-contracts](https://github.com/erc-8004/erc-8004-contracts) for the normative interface we followed.
 
 All three contracts are verified on [Monadscan](https://testnet.monadscan.com) and MonadVision.
 
