@@ -1,9 +1,18 @@
 # Reputation Slasher
 
-A staked, disputable, decaying reputation layer for [ERC-8004](https://github.com/erc-8004/erc-8004-contracts) agents, live on Monad Testnet.
+A staked, disputable, decaying reputation **protocol** for [ERC-8004](https://github.com/erc-8004/erc-8004-contracts) agents, live on Monad Testnet.
 
 **Live app:** https://reputation-slasher.vercel.app
 **Repo:** https://github.com/adysingh5711/Reputation-Slasher
+
+## What this is
+
+Three permissionless smart contracts, not just a UI:
+
+- `IdentityRegistry.sol` and `ReputationRegistry.sol` — minimal, from-scratch implementations of the ERC-8004 draft standard's identity/reputation interfaces. `ReputationRegistry` is deliberately the naive, unweighted-mean baseline the research below documents as exploitable — it is the vulnerability, reproduced live, not a strawman.
+- `StakedReputation.sol` — the actual contribution: an independent contract, zero external code, that adds staking, a challenge window, owner-attested ground truth, and slashing on top.
+
+All three are deployed and callable by anyone directly on-chain — the Next.js app in `web/` is one client built against them, not the thing itself. That's what makes "protocol" the right word here rather than "app": any wallet, script, or other agent can call `submitFeedback` or `disputeFeedback` without ever touching our frontend. It's a hackathon-scoped protocol, though — no governance, no upgradeability, fixed constants (10-minute challenge window, 7-day decay half-life).
 
 ## The problem
 
@@ -50,11 +59,59 @@ cp .env.local.example .env.local   # already points at the addresses above
 npm run dev
 ```
 
-Open http://localhost:3000, connect a Monad Testnet wallet funded with test MON (faucet: https://testnet.monad.xyz/), and:
+Open http://localhost:3000 (or the live app), connect a Monad Testnet wallet (add the network manually if your wallet doesn't have it: RPC `https://testnet-rpc.monad.xyz`, chain ID `10143`, symbol `MON`) funded with test MON from the faucet at https://testnet.monad.xyz/.
 
-1. **Register an agent** — mints an ERC-8004 identity NFT.
-2. **Replay the attack** — post a fake 5-star review directly on the naive `ReputationRegistry`, for free, with no real interaction. Watch the naive mean move to 100.
-3. **Use the fix** — attest a real interaction as the agent owner, submit a staked review, wait out the challenge window (10 minutes), and finalize it into the decaying aggregate. Or submit a *fake* staked review with no attestation, dispute it, and watch `resolveDispute` slash its stake to the disputer and halve the reviewer's credibility.
+### Step-by-step walkthrough (with independent verification for each step)
+
+Verification commands assume [Foundry](https://book.getfoundry.sh/) is installed (`cast` ships with it). Swap in the agent ID / feedback ID you actually get back.
+
+**1. Register an agent**
+
+- The "agent URI" field is the off-chain agent-card pointer the ERC-8004 draft spec expects (a JSON file describing the agent). Our contract never reads or validates it — it's stored verbatim as the NFT's `tokenURI`. The prefilled `ipfs://demo-agent-card` is fine to use as-is; any string works.
+- Click **Register agent**. Approve the tx in your wallet. The page fills in the resulting agent ID and owner address automatically.
+- Verify independently:
+  ```bash
+  cast call 0x4B2f87d6AfF55cc5D57D449F1B6b5e3F48367042 "ownerOf(uint256)(address)" 0 --rpc-url https://testnet-rpc.monad.xyz
+  ```
+  should print your wallet address.
+
+**2. Replay the attack (naive `ReputationRegistry`)**
+
+- Type the agent ID from step 1 into the "agent ID" box if it isn't already there.
+- Click **Post fake 5-star review (free)**. This calls `giveFeedback` directly — no stake, no attestation, no real interaction required.
+- The "Naive mean" line jumps to `100` over `1` review — a single free transaction fully controls the naive aggregate, reproducing the paper's finding.
+- Verify independently:
+  ```bash
+  cast call 0x2cf73cfBca6A6d642012025e07DA7DBB6392386c \
+    "getSummary(uint256,address[],string,string)(uint64,int128,uint8)" 0 "[]" "" "" \
+    --rpc-url https://testnet-rpc.monad.xyz
+  ```
+
+**3a. The honest path (stake → attest → finalize)**
+
+- Click **Attest my own interaction (as agent owner)** — this only works if the connected wallet is the agent's owner (calls `attestInteraction`, the ground-truth record a dispute is checked against).
+- Click **Submit staked review (+80)** — bonds `0.001 MON` and creates a `Pending` entry.
+- The entry can't `Finalize` until its 10-minute challenge window elapses (the button stays disabled and greys out until then — refresh or wait). Once it's past, click **Finalize**. Your stake is refunded and the score enters the decaying aggregate.
+- Verify independently (replace `0` with the feedback ID shown in the entry):
+  ```bash
+  cast call 0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13 "feedback(uint256)" 0 --rpc-url https://testnet-rpc.monad.xyz
+  cast call 0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13 "getDecayedScore(uint256)(int256)" 0 --rpc-url https://testnet-rpc.monad.xyz
+  ```
+
+**3b. The attack-and-slash path (fake staked review)**
+
+- Click **Submit staked fake review (+100, no attestation)** from a wallet you have *not* attested an interaction for. It also bonds `0.001 MON` and sits `Pending`.
+- Before its challenge window closes, click **Dispute** — this bonds a matching counter-stake from whichever wallet is connected.
+- Click **Resolve dispute**. Since no attestation exists for that reviewer, `resolveDispute` slashes them: their stake moves to the disputer, and their `reviewerCredibility` halves.
+- Verify independently:
+  ```bash
+  cast call 0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13 "feedback(uint256)" 1 --rpc-url https://testnet-rpc.monad.xyz   # status should read 3 (Slashed)
+  cast call 0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13 "reviewerCredibility(address)(uint256)" <fake-reviewer-address> --rpc-url https://testnet-rpc.monad.xyz   # 50, down from the default 100
+  ```
+
+**4. Watch decay happen**
+
+- `getDecayedScore` decays whatever's stored the moment you read it — no keeper needed. Come back after the 7-day half-life (or read `getRawScore` to see the stored `(score, lastUpdate)` pair directly) and call `getDecayedScore` again; the value will have halved.
 
 ### Rebuild and test the contracts
 
