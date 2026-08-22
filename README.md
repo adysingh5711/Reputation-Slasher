@@ -82,11 +82,33 @@ The base ERC-8004 spec has no cost to lie, no link between feedback and a real i
 
 ## The mechanism
 
-- **Bond a stake to review.** Posting feedback (`submitFeedback`) requires putting down a deposit in MON. The entry sits `Pending` (visible, but not yet counted) for a 10-minute challenge window instead of landing immediately.
-- **Bind feedback to a real interaction.** Only the agent's own owner can `attestInteraction`, marking "yes, this specific address really did interact with my agent." A fake reviewer cannot manufacture that record, because the real agent operator won't vouch for an interaction that never happened. This attested record is the deterministic ground truth any dispute gets checked against (standing in for verifying a real payment receipt - see below).
-- **A dispute is a hard existence check, not a vote.** Anyone can bond a matching deposit to challenge a `Pending` entry within its window. Resolving it (`resolveDispute`) just checks: does an attestation exist for this reviewer? Whoever's wrong loses their deposit - no subjective judgment call, no jury.
-- **Getting slashed once makes you quieter forever, not just wrong once.** A caught liar's `reviewerCredibility` - the weight their reviews carry in the average - halves. Every future review from that address now counts for less, not just the one that got caught.
-- **The score fades over time on its own.** Instead of running a background job to age out old reviews, each agent's score is just stored as "(value, when it was last updated)," and a read-only function (`getDecayedScore`) computes what it should be *right now* on demand - old reviews quietly matter less the longer nobody adds a new one, with zero extra cost unless someone actually asks.
+### Who actually posts a review?
+
+In the intended real-world flow, the reviewer is whoever just used the agent - the client of an AI agent's service, the same way you'd leave a review after a purchase, not a random third party. The contract itself doesn't enforce that (anyone with MON can call `submitFeedback`), the same way nothing stops a random person from writing an Amazon review for a product they never bought. What changes is the cost and consequence of doing that dishonestly - see the dispute section below.
+
+### How a review gets from "posted" to "counted"
+
+1. **A reviewer bonds a stake to post feedback.** `submitFeedback(agentId, value)` requires a MON deposit. The entry sits `Pending` - visible, but not yet part of the aggregate score - for a 10-minute challenge window.
+2. **Nothing happens automatically.** If nobody challenges it before the window closes, anyone can call `finalizeFeedback`: the reviewer's stake is refunded in full, and the value now counts toward the agent's decaying score. This is the common, no-drama path - most honest reviews should end here.
+3. **Anyone can dispute it during the window**, by bonding a matching stake of their own via `disputeFeedback`. This is the only way a review's fate changes from "will auto-finalize."
+
+### How a dispute is actually decided (the "verification" step)
+
+This is a deterministic on-chain check, not a vote or a jury: `resolveDispute` asks one yes/no question - *has the agent's own owner called `attestInteraction` for this reviewer's address?* That attestation is the ground truth: only the real agent operator can create it, so a reviewer who never interacted with the agent cannot manufacture one. (In this demo `attestInteraction` is a manual owner action - a stand-in for automatically checking a real x402 payment receipt, see "What's real vs. scripted" below.)
+
+Two outcomes, both settled immediately, on-chain, in `resolveDispute`:
+- **Attestation exists → the reviewer was telling the truth.** Their own stake is refunded, their review finalizes into the score as normal, *and* the disputer's stake is forfeited to them - a bad-faith challenge costs the challenger, not the honest reviewer.
+- **No attestation → the reviewer was lying.** Their stake is forfeited to the disputer as a bounty, the review is thrown out (never enters the score), and their `reviewerCredibility` is halved, discounting every review they post from now on, not just this one.
+
+(Separately, anyone can also independently re-verify any of this after the fact by reading the contract directly - see the `cast call` commands in the walkthrough below. That's a different thing from the on-chain dispute check above: one is the protocol deciding a dispute automatically, the other is a human double-checking the protocol's own state from outside it.)
+
+### So why would anyone bother reviewing, if it costs money?
+
+Being honest here: for a truthful reviewer, the mechanism is designed to cost nothing in expectation - your stake comes back on finalize, and you can even profit if someone wrongly disputes you. What it does **not** currently do is pay reviewers anything extra for showing up and reviewing in the first place. That's a real, unsolved piece of this design, not just a documentation gap: today the incentive to review is "no downside," not "a reason to bother." A production version of this would likely need to add an actual reward - e.g. a small cut of the agent's future fees routed to good-standing reviewers, or making review participation a prerequisite for something the reviewer wants (access, a discount, a rating boost of their own) - to get organic reviews rather than relying on people reviewing out of goodwill. Lying, on the other hand, has a very concrete disincentive: a real deposit, lost for good, the moment you're caught.
+
+### Decay, independent of all of the above
+
+Once a review is finalized, it doesn't sit at full weight forever. Each agent's score is stored as just `(value, when it was last updated)`, and a read-only function (`getDecayedScore`) computes what it should be worth *right now* on demand - old reviews quietly matter less the longer nobody adds a new one, at zero extra gas cost, since nothing is spent unless someone actually reads the score.
 
 See `contracts/src/StakedReputation.sol` for the full implementation and `contracts/test/StakedReputation.t.sol` for the happy-path and attack-and-slash tests.
 
