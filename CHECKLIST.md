@@ -13,7 +13,7 @@ Tracking implementation of `plan.md` §4 Tier 0 scope. Checked off as each step 
   - IdentityRegistry: `0x4B2f87d6AfF55cc5D57D449F1B6b5e3F48367042`
   - ReputationRegistry: `0x2cf73cfBca6A6d642012025e07DA7DBB6392386c`
   - StakedReputation: `0x95270C91C8A98afB8ce9fD5c593FE7827CFFfC13`
-- [ ] Contracts verified on Monad explorer
+- [x] Contracts verified on Monad explorer (Monadscan + MonadVision, all 3 contracts)
 - [x] Frontend scaffolded (Next.js + wagmi), wired to contracts via env vars
 - [x] Frontend flow: register agent → stake feedback → replay fake review → dispute → slash → decayed score display
 - [ ] Frontend publicly hosted
