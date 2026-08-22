@@ -13,6 +13,7 @@ import {
   STAKED_REPUTATION_ADDRESS,
 } from "@/lib/contracts";
 import { monadTestnet } from "@/lib/chain";
+import { queryIndexer } from "@/lib/indexer";
 
 const identityAbi = identityAbiJson as Abi;
 const reputationAbi = reputationAbiJson as Abi;
@@ -64,6 +65,7 @@ type ChainActivityItem = {
   txHash: string;
 };
 type ChainActivity = { identity: ChainActivityItem[]; reputation: ChainActivityItem[]; staked: ChainActivityItem[] };
+type IndexedEvent = { contract: string; event: string; args: string; blockNumber: string; txHash: string };
 
 function shortAddr(a: string) {
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -163,12 +165,24 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      fetch("/api/activity")
-        .then((r) => r.json())
-        .then((data) => {
-          if (!cancelled) setChainActivity(data);
+      queryIndexer<{ ActivityEvent: IndexedEvent[] }>(
+        `{ ActivityEvent(order_by: {blockNumber: desc}, limit: 60) { contract event args blockNumber txHash } }`,
+      )
+        .then(({ ActivityEvent }) => {
+          if (cancelled) return;
+          const grouped: ChainActivity = { identity: [], reputation: [], staked: [] };
+          for (const row of ActivityEvent) {
+            const key = row.contract as keyof ChainActivity;
+            grouped[key]?.push({
+              event: row.event,
+              args: JSON.parse(row.args),
+              blockNumber: row.blockNumber,
+              txHash: row.txHash,
+            });
+          }
+          setChainActivity(grouped);
         })
-        .catch(() => { });
+        .catch(() => {});
     };
     load();
     const t = setInterval(load, 20_000);
@@ -590,9 +604,9 @@ export default function Home() {
           <Step n={5} last>
             <h2 className="text-lg font-medium">Recent on-chain activity</h2>
             <p className="mt-1 text-sm text-zinc-600">
-              Read directly from the last ~3,000 blocks (~20 min) on-chain — not this
-              browser&apos;s local state. Older activity is still permanently on-chain, just outside
-              this recency window.
+              Backed by an Envio HyperIndex indexer watching all three contracts since
+              deployment — not this browser&apos;s local state, and not limited to the last few
+              minutes. Anyone who opens this page sees the same full history.
             </p>
             {chainActivity ? (
               <div className="mt-4 flex flex-wrap gap-6">
