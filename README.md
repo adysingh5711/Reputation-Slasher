@@ -3,6 +3,7 @@
 A staked, disputable, decaying reputation layer for [ERC-8004](https://github.com/erc-8004/erc-8004-contracts) agents, live on Monad Testnet.
 
 **Live app:** https://web-psi-beige-flumoony96.vercel.app
+**Repo:** https://github.com/adysingh5711/Reputation-Slasher
 
 ## The problem
 
