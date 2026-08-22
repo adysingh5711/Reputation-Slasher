@@ -18,22 +18,19 @@ All three are deployed and callable by anyone directly on-chain — the Next.js 
 
 No — ERC-8004 itself is untouched. `StakedReputation.sol` is an **opt-in extension layer**, not a fork or a new version of the standard. The base `IdentityRegistry` / `ReputationRegistry` pair still works exactly as the draft spec defines, naive mean and all — anyone can keep using it standalone, and existing ERC-8004 tooling doesn't break. `StakedReputation` sits beside it: it reads `IdentityRegistry.ownerOf` to confirm an agent exists and to gate who can attest an interaction, but it doesn't modify, wrap, or replace either base registry. A client (a marketplace, an agent directory, another contract) chooses to also check `StakedReputation.getDecayedScore(agentId)` if it wants a manipulation-resistant signal instead of, or alongside, the naive `getSummary()` mean. Think of it the way a credit bureau sits beside a bank rather than replacing the currency — same underlying identity and interaction, a second, harder-to-game trust signal layered on top.
 
-## Where and how this could actually be used
+## Core utility
 
-- **Agent marketplaces / directories** (e.g. something like Monad's Agent Hub) could rank or filter listed agents by `getDecayedScore` instead of, or blended with, the raw ERC-8004 mean — directly closing the manipulation gap the paper documents for any directory built on the naive registry.
-- **Agent-to-agent hiring/payment flows**: before an agent or a human routes a task or a payment to another agent, it can check the staked score as a pre-flight trust gate, the same way you'd check a credit score before extending credit.
-- **x402-settled services**: `attestInteraction` is written today as an owner-self-report (a deliberate simplification, see below) — in a real integration, an agent's own backend would call it automatically the moment it receives and verifies an x402 payment receipt, making the ground truth fully automatic instead of manual.
-- **Any app that wants a bonded review system**, not just agent reputation — the stake/challenge/dispute/slash pattern here is generic enough to reuse for product reviews, freelancer ratings, or oracle attestations wherever "anyone can claim anything for free" is the failure mode to close.
-- **Deploy your own instance**: `StakedReputation` takes an `IdentityRegistry` address in its constructor and has zero other external dependencies, so any team can deploy their own copy pointed at their own identity registry (or at ERC-8004's official one, once it's live on more networks) without needing our permission or our frontend.
+Anywhere something reads an ERC-8004 agent's reputation to decide whether to trust it — a marketplace showing a rating, a payment flow deciding whether to route a task to an agent — that decision is only as good as the number it's reading. Right now that number is a free-to-fake average. `StakedReputation` gives the same decision a second number that costs real money to fake and gets automatically discounted the moment a lie is caught. It's a trust check, not a UI.
 
-## Future plans
+## How someone could use it going forward
 
-- **Replace self-attestation with real x402 receipt verification.** The current `attestInteraction` is an honest simplification (see "What's real vs. scripted" below) — the natural v2 is checking a signed x402 payment receipt on-chain instead of trusting the agent owner's own call.
-- **Sybil-cluster-aware credibility**, not just per-address halving — the paper found 59-91% of reviewer wallets show shared first-funder clustering; folding a Sybil-graph signal into `reviewerCredibility` would catch coordinated rings, not just individually-caught liars.
-- **Configurable challenge window and decay half-life per agent or per market**, instead of the fixed 10-minute / 7-day constants — different risk profiles (a $5 task vs. a $50,000 one) warrant different bonding economics.
-- **A dispute path beyond a hard existence check** for cases that aren't objectively verifiable (quality disputes, not just "did an interaction happen") — likely an optional escalation to Kleros-style jurors only when the deterministic check can't resolve it, so the common case stays cheap and fast.
-- **Mainnet deployment**, plus an indexer (Envio HyperIndex, per Monad's tooling) for a public leaderboard / reputation history feed instead of reading state one `cast call` at a time.
-- **Direct integration with Monad's Agent Hub** as a trust badge/plugin agents can opt into, since Monad already frames its agent economy around x402 settlement — this project is the missing "cost of lying" piece for that specific ecosystem.
+- **Point a marketplace or directory at it.** Instead of (or alongside) the raw ERC-8004 average, an agent listing page calls `getDecayedScore(agentId)` and shows that instead — same agent, harder-to-fake number.
+- **Gate a decision on it.** Before paying an agent or handing it a task, check its score first, the way you'd check a credit score before extending credit.
+- **Wire it to real payment receipts.** Right now `attestInteraction` is called by the agent owner by hand, as a stand-in for "a real interaction happened." The natural next step is having it fire automatically off a real x402 payment receipt, so nobody has to click anything.
+- **Reuse the pattern outside agents entirely.** Stake-to-post, dispute, slash isn't agent-specific — the same three contracts work for any "anyone can claim anything for free" problem: product reviews, freelance ratings, any feedback system that needs a cost to lying.
+- **Deploy your own copy.** `StakedReputation` only needs an `IdentityRegistry` address in its constructor — any team can point their own instance at their own identity registry without asking us for anything.
+
+What's still missing before any of that is production-ready: real receipt-based attestation instead of self-report, Sybil-aware credibility (not just one address at a time), configurable stake/timing per market instead of fixed constants, and a mainnet deployment.
 
 ## The problem
 
