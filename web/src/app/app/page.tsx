@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAccount, useConnect, useDisconnect, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, formatEther, isAddressEqual, type Abi, type Address, zeroHash } from "viem";
@@ -19,11 +20,24 @@ const stakedAbi = stakedAbiJson as Abi;
 
 const STATUS_LABELS = ["Pending", "Finalized", "Disputed", "Slashed"] as const;
 const STATUS_PILL: Record<string, string> = {
-  Pending: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  Finalized: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  Disputed: "bg-orange-500/15 text-orange-300 border-orange-500/30",
-  Slashed: "bg-red-500/15 text-red-300 border-red-500/30",
+  Pending: "bg-amber-50 text-amber-700 border-amber-200",
+  Finalized: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Disputed: "bg-orange-50 text-orange-700 border-orange-200",
+  Slashed: "bg-red-50 text-red-700 border-red-200",
 };
+const STATUS_HINT: Record<string, string> = {
+  Pending: "Visible, not yet counted — sits in its challenge window.",
+  Finalized: "Window closed unchallenged — now part of the decaying score.",
+  Disputed: "Someone bonded a counter-stake — awaiting resolution.",
+  Slashed: "Caught lying — stake moved to the disputer, credibility halved.",
+};
+
+function formatDuration(totalSeconds: number) {
+  const s = Math.max(0, totalSeconds);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}m ${r}s` : `${r}s`;
+}
 
 type Feedback = {
   agentId: bigint;
@@ -37,6 +51,88 @@ type Feedback = {
 
 function explorerTxUrl(hash: string) {
   return `${monadTestnet.blockExplorers.default.url}/tx/${hash}`;
+}
+
+type ChainActivityItem = {
+  event: string;
+  args: Record<string, string>;
+  blockNumber: string;
+  txHash: string;
+};
+type ChainActivity = { identity: ChainActivityItem[]; reputation: ChainActivityItem[]; staked: ChainActivityItem[] };
+
+function shortAddr(a: string) {
+  return `${a.slice(0, 6)}…${a.slice(-4)}`;
+}
+
+function describeEvent(item: ChainActivityItem): string {
+  const a = item.args;
+  switch (item.event) {
+    case "Registered":
+      return `Agent #${a.agentId} registered · owner ${shortAddr(a.owner)}`;
+    case "URIUpdated":
+      return `Agent #${a.agentId} URI updated by ${shortAddr(a.updatedBy)}`;
+    case "NewFeedback":
+      return `Feedback on agent #${a.agentId}: value ${a.value} from ${shortAddr(a.client)}`;
+    case "InteractionAttested":
+      return `Interaction attested · agent #${a.agentId} ↔ ${shortAddr(a.client)}`;
+    case "FeedbackSubmitted":
+      return `#${a.feedbackId} submitted · agent #${a.agentId}, value ${a.value}, by ${shortAddr(a.reviewer)}`;
+    case "FeedbackFinalized":
+      return `#${a.feedbackId} finalized`;
+    case "FeedbackDisputed":
+      return `#${a.feedbackId} disputed by ${shortAddr(a.disputer)}`;
+    case "DisputeResolved":
+      return `#${a.feedbackId} resolved — reviewer ${a.reviewerWasHonest === "true" ? "vindicated" : "slashed"}`;
+    default:
+      return item.event;
+  }
+}
+
+function ActivityColumn({ title, items }: { title: string; items: ChainActivityItem[] }) {
+  return (
+    <div className="flex-1 min-w-56">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</h3>
+      <ul className="mt-2 space-y-2">
+        {items.length === 0 && <li className="text-xs text-zinc-400">No recent events.</li>}
+        {items.map((it, i) => (
+          <li key={`${it.txHash}-${i}`} className="text-xs text-zinc-600">
+            <a href={explorerTxUrl(it.txHash)} target="_blank" rel="noreferrer" className="hover:underline">
+              {describeEvent(it)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Step({
+  n,
+  last = false,
+  accent = "border-black/10 bg-[#f3f2ef]",
+  children,
+}: {
+  n: number;
+  last?: boolean;
+  accent?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex gap-4">
+      <div className="flex flex-col items-center">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6d5ef8] text-sm font-medium text-white">
+          {n}
+        </div>
+        {!last && <div className="mt-2 w-px flex-1 bg-black/10" />}
+      </div>
+      <div className={`mb-8 flex-1 rounded-3xl border p-6 ${accent}`}>{children}</div>
+    </div>
+  );
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  return <p className="mt-2 text-xs leading-relaxed text-zinc-500">{children}</p>;
 }
 
 export default function Home() {
@@ -56,8 +152,27 @@ export default function Home() {
   const [busy, setBusy] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);
+  const [chainActivity, setChainActivity] = useState<ChainActivity | null>(null);
 
   const pushLog = (msg: string) => setLog((l) => [msg, ...l].slice(0, 8));
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      fetch("/api/activity")
+        .then((r) => r.json())
+        .then((data) => {
+          if (!cancelled) setChainActivity(data);
+        })
+        .catch(() => { });
+    };
+    load();
+    const t = setInterval(load, 20_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, []);
 
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -72,7 +187,7 @@ export default function Home() {
     publicClient
       .readContract({ address: STAKED_REPUTATION_ADDRESS, abi: stakedAbi, functionName: "MIN_STAKE" })
       .then((v) => setMinStake(v as bigint))
-      .catch(() => {});
+      .catch(() => { });
   }, [publicClient]);
 
   async function refreshAgent(id: bigint) {
@@ -245,188 +360,246 @@ export default function Home() {
   const feedbackList = Object.values(feedbacks).sort((a, b) => Number(a.agentId - b.agentId));
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
-            Reputation Slasher
-          </h1>
-          <p className="text-sm text-zinc-400">
-            A staked, disputable, decaying reputation layer for ERC-8004 — live on Monad Testnet.
-          </p>
-        </div>
-        {isConnected ? (
-          <button
-            onClick={() => disconnect()}
-            className="rounded-full border border-violet-500/40 bg-violet-500/10 px-4 py-2 text-sm font-medium text-violet-300 hover:bg-violet-500/20"
-          >
-            {address?.slice(0, 6)}…{address?.slice(-4)} · disconnect
-          </button>
-        ) : (
-          <button
-            onClick={() => connect({ connector: connectors[0] })}
-            className="rounded-full bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
-          >
-            Connect wallet
-          </button>
-        )}
-      </header>
+    <div className="min-h-screen bg-[#fafaf9] text-[#0a0a0a]">
+      <div className="mx-auto flex max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Link
+              href="/"
+              className="mb-2 inline-block text-xs font-medium text-zinc-500 hover:text-black"
+            >
+              ← Back to overview
+            </Link>
+            <h1 className="font-display text-2xl font-medium tracking-tight">
+              Reputation Slasher
+            </h1>
+            <p className="text-sm text-zinc-600">
+              A staked, disputable, decaying reputation layer for ERC-8004 — live on Monad Testnet.
+            </p>
+          </div>
+          {isConnected ? (
+            <button
+              onClick={() => disconnect()}
+              className="rounded-full border border-[#6d5ef8]/30 bg-[#6d5ef8]/10 px-4 py-2 text-sm font-medium text-[#6d5ef8] hover:bg-[#6d5ef8]/20"
+            >
+              {address?.slice(0, 6)}…{address?.slice(-4)} · disconnect
+            </button>
+          ) : (
+            <button
+              onClick={() => connect({ connector: connectors[0] })}
+              className="rounded-full bg-[#6d5ef8] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a0a0a]"
+            >
+              Connect wallet
+            </button>
+          )}
+        </header>
 
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-        <h2 className="text-lg font-medium text-white">1. Register an agent</h2>
-        <p className="mt-1 text-sm text-zinc-400">
-          Mints an ERC-8004 identity NFT. Reuse an existing agent ID below if you already registered one.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <input
-            value={agentUri}
-            onChange={(e) => setAgentUri(e.target.value)}
-            className="min-w-64 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-            placeholder="agent URI"
-          />
-          <button
-            disabled={!isConnected || busy !== null}
-            onClick={registerAgent}
-            className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-violet-500"
-          >
-            Register agent
-          </button>
-          <input
-            value={agentId?.toString() ?? ""}
-            onChange={(e) => {
-              const v = e.target.value.trim();
-              if (v === "") return setAgentId(null);
-              try {
-                const id = BigInt(v);
-                setAgentId(id);
-                refreshAgent(id);
-              } catch {}
-            }}
-            className="w-32 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-            placeholder="agent ID"
-          />
-        </div>
-        {agentId !== null && (
-          <p className="mt-3 text-xs text-zinc-500">
-            Agent #{agentId.toString()} · owner {agentOwner ?? "…"}
-          </p>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-red-900/40 bg-red-950/10 p-6">
-        <h2 className="text-lg font-medium text-white">2. Replay the attack (naive ReputationRegistry)</h2>
-        <p className="mt-1 text-sm text-zinc-400">
-          Anyone can post a signed score with zero stake and zero real interaction — the ERC-8004
-          vulnerability documented in arXiv 2606.26028 (median attack cost $0.0027 on Base).
-        </p>
-        <button
-          disabled={!isConnected || agentId === null || busy !== null}
-          onClick={giveFakeFeedback}
-          className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-red-500"
-        >
-          Post fake 5-star review (free)
-        </button>
-        {naiveSummary && (
-          <p className="mt-3 text-sm text-zinc-300">
-            Naive mean: <span className="font-mono text-red-300">{naiveSummary.mean.toString()}</span> over{" "}
-            {naiveSummary.count.toString()} review(s)
-          </p>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-emerald-900/40 bg-emerald-950/10 p-6">
-        <h2 className="text-lg font-medium text-white">3. The fix: stake, dispute, slash</h2>
-        <p className="mt-1 text-sm text-zinc-400">
-          A reviewer bonds {minStake ? formatEther(minStake) : "…"} MON to post feedback. It sits Pending
-          during a challenge window. Only the agent owner can attest a real interaction happened —
-          a fake reviewer can&apos;t manufacture that, so a dispute against them is a deterministic slash.
-        </p>
-
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            disabled={!isConnected || agentId === null || busy !== null}
-            onClick={() => address && attestInteraction(address)}
-            className="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-medium text-emerald-300 disabled:opacity-40 hover:bg-emerald-500/10"
-          >
-            Attest my own interaction (as agent owner)
-          </button>
-          <button
-            disabled={!isConnected || agentId === null || busy !== null || minStake === null}
-            onClick={() => submitFeedback(80)}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-emerald-500"
-          >
-            Submit staked review (+80)
-          </button>
-          <button
-            disabled={!isConnected || agentId === null || busy !== null || minStake === null}
-            onClick={() => submitFeedback(100)}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-red-500"
-          >
-            Submit staked fake review (+100, no attestation)
-          </button>
-        </div>
-
-        <div className="mt-6 space-y-3">
-          {feedbackList.length === 0 && <p className="text-sm text-zinc-500">No staked feedback yet.</p>}
-          {feedbackList.map((f, i) => {
-            const id = BigInt(Object.keys(feedbacks)[i] ?? i);
-            const canFinalize = f.status === "Pending" && BigInt(now) >= f.challengeEnds;
-            return (
-              <div key={id.toString()} className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
-                <span className={`rounded-full border px-3 py-1 text-xs font-medium ${STATUS_PILL[f.status]}`}>{f.status}</span>
-                <span className="text-sm text-zinc-300">
-                  value <span className="font-mono">{f.value}</span> · stake{" "}
-                  <span className="font-mono">{formatEther(f.stake)} MON</span> · reviewer{" "}
-                  <span className="font-mono">{f.reviewer.slice(0, 6)}…</span>
-                </span>
-                <div className="ml-auto flex gap-2">
-                  {f.status === "Pending" && (
-                    <>
-                      <button onClick={() => disputeFeedback(id)} disabled={busy !== null} className="rounded-lg border border-orange-600 px-3 py-1.5 text-xs font-medium text-orange-300 hover:bg-orange-500/10">
-                        Dispute
-                      </button>
-                      <button onClick={() => finalizeFeedback(id)} disabled={busy !== null || !canFinalize} className="rounded-lg border border-emerald-600 px-3 py-1.5 text-xs font-medium text-emerald-300 disabled:opacity-30 hover:bg-emerald-500/10">
-                        Finalize
-                      </button>
-                    </>
-                  )}
-                  {f.status === "Disputed" && (
-                    <button onClick={() => resolveDispute(id)} disabled={busy !== null} className="rounded-lg border border-violet-600 px-3 py-1.5 text-xs font-medium text-violet-300 hover:bg-violet-500/10">
-                      Resolve dispute
-                    </button>
-                  )}
-                </div>
+        <div className="flex flex-col">
+          <Step n={1}>
+            <h2 className="text-lg font-medium">Register an agent</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              Mints an ERC-8004 identity NFT. Reuse an existing agent ID below if you already registered one.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <div className="min-w-64 flex-1">
+                <input
+                  value={agentUri}
+                  onChange={(e) => setAgentUri(e.target.value)}
+                  className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm text-[#0a0a0a] placeholder-zinc-400"
+                  placeholder="agent URI"
+                />
+                <Hint>
+                  Off-chain metadata pointer the ERC-8004 spec expects. Never read on-chain by this
+                  contract — any string works, the prefilled demo value is fine as-is.
+                </Hint>
               </div>
-            );
-          })}
+              <button
+                disabled={!isConnected || busy !== null}
+                onClick={registerAgent}
+                className="h-fit rounded-xl bg-[#6d5ef8] px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-[#0a0a0a]"
+              >
+                Register agent
+              </button>
+              <div>
+                <input
+                  value={agentId?.toString() ?? ""}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    if (v === "") return setAgentId(null);
+                    try {
+                      const id = BigInt(v);
+                      setAgentId(id);
+                      refreshAgent(id);
+                    } catch { }
+                  }}
+                  className="w-32 rounded-xl border border-black/10 bg-white px-3 py-2 text-sm text-[#0a0a0a] placeholder-zinc-400"
+                  placeholder="agent ID"
+                />
+                <Hint>Already have one? Paste its ID to reuse it.</Hint>
+              </div>
+            </div>
+            {agentId !== null && (
+              <p className="mt-3 text-xs text-zinc-500">
+                Agent #{agentId.toString()} · owner {agentOwner ?? "…"}
+              </p>
+            )}
+          </Step>
+
+          <Step n={2} accent="border-red-200 bg-red-50/60">
+            <h2 className="text-lg font-medium">Replay the attack (naive ReputationRegistry)</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              Anyone can post a signed score with zero stake and zero real interaction — the ERC-8004
+              vulnerability documented in arXiv 2606.26028 (median attack cost $0.0027 on Base).
+            </p>
+            <button
+              disabled={!isConnected || agentId === null || busy !== null}
+              onClick={giveFakeFeedback}
+              className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-red-500"
+            >
+              Post fake 5-star review (free)
+            </button>
+            <Hint>Calls giveFeedback directly — no stake, no attestation, no real interaction required.</Hint>
+            {naiveSummary && (
+              <p className="mt-3 text-sm text-zinc-700">
+                Naive mean: <span className="font-mono text-red-600">{naiveSummary.mean.toString()}</span> over{" "}
+                {naiveSummary.count.toString()} review(s)
+              </p>
+            )}
+          </Step>
+
+          <Step n={3} accent="border-emerald-200 bg-emerald-50/60">
+            <h2 className="text-lg font-medium">The fix: stake, dispute, slash</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              A reviewer bonds {minStake ? formatEther(minStake) : "…"} MON to post feedback. It sits Pending
+              during a challenge window. Only the agent owner can attest a real interaction happened —
+              a fake reviewer can&apos;t manufacture that, so a dispute against them is a deterministic slash.
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                disabled={!isConnected || agentId === null || busy !== null}
+                onClick={() => address && attestInteraction(address)}
+                className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 disabled:opacity-40 hover:bg-emerald-100/60"
+              >
+                Attest my own interaction (as agent owner)
+              </button>
+              <button
+                disabled={!isConnected || agentId === null || busy !== null || minStake === null}
+                onClick={() => submitFeedback(80)}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-emerald-500"
+              >
+                Submit staked review (+80)
+              </button>
+              <button
+                disabled={!isConnected || agentId === null || busy !== null || minStake === null}
+                onClick={() => submitFeedback(100)}
+                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-red-500"
+              >
+                Submit staked fake review (+100, no attestation)
+              </button>
+            </div>
+            <Hint>
+              Score is 0–100. Only works from the wallet that owns this agent — attest first, or the
+              staked review below has nothing to be checked against. Stake is refunded if nobody
+              disputes it before the challenge window ends.
+            </Hint>
+
+            <div className="mt-6 space-y-3">
+              {feedbackList.length === 0 && <p className="text-sm text-zinc-500">No staked feedback yet.</p>}
+              {feedbackList.length > 0 && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+                  {STATUS_LABELS.map((s) => (
+                    <span key={s}>
+                      <span className={`rounded-full border px-2 py-0.5 font-medium ${STATUS_PILL[s]}`}>{s}</span>{" "}
+                      {STATUS_HINT[s]}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {feedbackList.map((f, i) => {
+                const id = BigInt(Object.keys(feedbacks)[i] ?? i);
+                const remaining = Number(f.challengeEnds) - now;
+                const canFinalize = f.status === "Pending" && remaining <= 0;
+                return (
+                  <div key={id.toString()} className="flex flex-wrap items-center gap-3 rounded-2xl border border-black/10 bg-white p-4">
+                    <span className={`rounded-full border px-3 py-1 text-xs font-medium ${STATUS_PILL[f.status]}`}>{f.status}</span>
+                    <span className="text-sm text-zinc-700">
+                      value <span className="font-mono">{f.value}</span> · stake{" "}
+                      <span className="font-mono">{formatEther(f.stake)} MON</span> · reviewer{" "}
+                      <span className="font-mono">{f.reviewer.slice(0, 6)}…</span>
+                    </span>
+                    <div className="ml-auto flex items-center gap-2">
+                      {f.status === "Pending" && (
+                        <>
+                          {!canFinalize && (
+                            <span className="text-xs text-zinc-400">unlocks in {formatDuration(remaining)}</span>
+                          )}
+                          <button onClick={() => disputeFeedback(id)} disabled={busy !== null} className="rounded-lg border border-orange-500 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-50">
+                            Dispute
+                          </button>
+                          <button onClick={() => finalizeFeedback(id)} disabled={busy !== null || !canFinalize} className="rounded-lg border border-emerald-600 px-3 py-1.5 text-xs font-medium text-emerald-700 disabled:opacity-30 hover:bg-emerald-50">
+                            Finalize
+                          </button>
+                        </>
+                      )}
+                      {f.status === "Disputed" && (
+                        <button onClick={() => resolveDispute(id)} disabled={busy !== null} className="rounded-lg border border-[#6d5ef8] px-3 py-1.5 text-xs font-medium text-[#6d5ef8] hover:bg-[#6d5ef8]/10">
+                          Resolve dispute
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {decayedScore !== null && (
+              <p className="mt-5 text-sm text-zinc-700">
+                StakedReputation decayed score for agent #{agentId?.toString()}:{" "}
+                <span className="font-mono text-[#6d5ef8]">{decayedScore.toString()}</span>
+              </p>
+            )}
+            {decayedScore !== null && (
+              <Hint>Recomputed on every read — halves every 7 days since the score was last updated, no keeper needed.</Hint>
+            )}
+          </Step>
+
+          <Step n={4}>
+            <h2 className="text-sm font-medium text-zinc-700">Your session</h2>
+            <ul className="mt-2 space-y-1 text-xs text-zinc-500">
+              {log.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+            {lastTx && (
+              <a
+                href={explorerTxUrl(lastTx)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-block text-xs text-[#6d5ef8] underline"
+              >
+                View last transaction on explorer →
+              </a>
+            )}
+          </Step>
+
+          <Step n={5} last>
+            <h2 className="text-lg font-medium">Recent on-chain activity</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              Read directly from the last ~5,000 blocks (~33 min) on-chain
+            </p>
+            {chainActivity ? (
+              <div className="mt-4 flex flex-wrap gap-6">
+                <ActivityColumn title="Identity Registry" items={chainActivity.identity} />
+                <ActivityColumn title="Reputation Registry (naive)" items={chainActivity.reputation} />
+                <ActivityColumn title="StakedReputation" items={chainActivity.staked} />
+              </div>
+            ) : (
+              <p className="mt-4 text-xs text-zinc-400">Loading on-chain activity…</p>
+            )}
+          </Step>
         </div>
-
-        {decayedScore !== null && (
-          <p className="mt-5 text-sm text-zinc-300">
-            StakedReputation decayed score for agent #{agentId?.toString()}:{" "}
-            <span className="font-mono text-violet-300">{decayedScore.toString()}</span>
-          </p>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-        <h2 className="text-sm font-medium text-zinc-300">Activity</h2>
-        <ul className="mt-2 space-y-1 text-xs text-zinc-500">
-          {log.map((l, i) => (
-            <li key={i}>{l}</li>
-          ))}
-        </ul>
-        {lastTx && (
-          <a
-            href={explorerTxUrl(lastTx)}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 inline-block text-xs text-violet-400 underline"
-          >
-            View last transaction on explorer →
-          </a>
-        )}
-      </section>
+      </div>
     </div>
   );
 }
