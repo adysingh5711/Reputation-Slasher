@@ -13,9 +13,9 @@ const NOISE_URL = "/textures/noise.png";
 
 // phantom.app runs several of these carousels down the page and each one uses
 // its own 3-color cycle (their first is lavender/black/gray, another further
-// down is lavender/blue/cream) — that's the real source of "color shifts by
+// down is lavender/blue/cream) - that's the real source of "color shifts by
 // section," not a page-background change. Two palettes here, same rule.
-// Each fill is a subtle two-tone gradient (not flat) — the noise overlay below
+// Each fill is a subtle two-tone gradient (not flat) - the noise overlay below
 // is what turns that into a grainy, "neo" premium surface instead of a plain
 // gradient card.
 export const PALETTE_BOLD = [
@@ -70,11 +70,11 @@ export function CardCarousel({
 
   // Matches phantom.app's arrow buttons exactly (checked their computed styles):
   // no border ever. Disabled = transparent + opacity-40 (a ghost, not an outline).
-  // Enabled = a solid, filled light-tint circle — that's what makes it read as
+  // Enabled = a solid, filled light-tint circle - that's what makes it read as
   // clickable at a glance instead of blending into the row.
   const enabledClasses = dark ? "bg-white/15 text-white hover:bg-white/25" : "bg-[#6d5ef8]/15 text-[#0a0a0a] hover:bg-[#6d5ef8]/25";
   const disabledClasses = dark ? "text-white" : "text-[#0a0a0a]";
-  // atStart and atEnd both true means every card already fits — no scroll
+  // atStart and atEnd both true means every card already fits - no scroll
   // possible, so the arrow row would just be two permanently-ghosted buttons.
   const canScroll = !(atStart && atEnd);
 
@@ -107,8 +107,8 @@ export function CardCarousel({
           space evenly on both sides instead of dumping it all after the last
           card. Plain `justify-center` looks identical in that case but is
           wrong: when cards DON'T fit (overflow), centering an overflowing
-          flex row makes browsers clip the start-side overflow entirely —
-          unreachable by scrolling, not just visually cut — which is exactly
+          flex row makes browsers clip the start-side overflow entirely -
+          unreachable by scrolling, not just visually cut - which is exactly
           why the leftmost card went missing on narrow screens. The `safe`
           keyword centers only when it can't strand content that way,
           falling back to start-alignment (normal, fully scrollable) when the

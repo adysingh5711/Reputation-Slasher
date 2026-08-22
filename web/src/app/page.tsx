@@ -11,9 +11,8 @@ const DARK_ZONE = "#1d1730";
 function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) {
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-[13px] font-medium uppercase tracking-[0.08em] ${
-        dark ? "border-white/15 text-zinc-400" : "border-black/10 text-zinc-500"
-      }`}
+      className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-[13px] font-medium uppercase tracking-[0.08em] ${dark ? "border-white/15 text-zinc-400" : "border-black/10 text-zinc-500"
+        }`}
     >
       {children}
     </span>
@@ -28,9 +27,9 @@ const PROBLEM_CARDS = [
 
 const MECHANISM_CARDS = [
   { title: "Bond a stake to review", body: "MON collateral required up front. The entry sits Pending during a challenge window instead of landing immediately.", chip: "submitFeedback()" },
-  { title: "Bind feedback to reality", body: "Only the agent's own owner can attest a client interaction happened — a fake reviewer can't manufacture that.", chip: "attestInteraction()" },
+  { title: "Bind feedback to reality", body: "Only the agent's own owner can attest a client interaction happened - a fake reviewer can't manufacture that.", chip: "attestInteraction()" },
   { title: "Dispute is a hard check", body: "Anyone can bond a counter-stake to challenge a Pending entry. Resolution checks the attestation, not a vote.", chip: "resolveDispute()" },
-  { title: "Slashing compounds", body: "A caught liar's credibility halves — the weight of all their future reviews, not just this one entry killed.", chip: "reviewerCredibility" },
+  { title: "Slashing compounds", body: "A caught liar's credibility halves - the weight of all their future reviews, not just this one entry killed.", chip: "reviewerCredibility" },
 ];
 
 const CONTRACTS = [
@@ -44,7 +43,7 @@ export default function Landing() {
     <ScrollTheme>
       <Nav />
 
-      {/* Hero — the one place color lives in an inset "zone" panel rather than a
+      {/* Hero - the one place color lives in an inset "zone" panel rather than a
           full-bleed section. Phantom fills this exact shape with a video; we use
           a gradient in our own two brand colors. */}
       <section data-bg="#fafaf9" className="mx-auto w-full max-w-5xl px-4 pb-20 pt-28 sm:px-6 sm:pb-28 sm:pt-36">
@@ -62,7 +61,7 @@ export default function Landing() {
           <Reveal delay={160}>
             <p className="max-w-xl text-lg text-white/75">
               A staked, disputable, decaying reputation layer for ERC-8004 agents. Post a fake review
-              for free, watch it get slashed — live, on-chain, no mocks.
+              for free, watch it get slashed - live, on-chain, no mocks.
             </p>
           </Reveal>
           <Reveal delay={240}>
@@ -86,7 +85,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Problem — a "dark zone": the shared page background crossfades to
+      {/* Problem - a "dark zone": the shared page background crossfades to
           DARK_ZONE here (see ScrollTheme), no bg class on the section itself. */}
       <section id="problem" data-bg={DARK_ZONE} className="mx-auto w-full max-w-5xl px-6 py-24 sm:py-32">
         <Reveal>
@@ -115,7 +114,7 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      {/* The fix — back to the light zone */}
+      {/* The fix - back to the light zone */}
       <section id="mechanism" data-bg="#fafaf9" className="mx-auto w-full max-w-5xl px-6 py-24 sm:py-32">
         <Reveal>
           <div className="flex flex-col gap-5">
@@ -125,7 +124,7 @@ export default function Landing() {
             </h2>
             <p className="max-w-xl text-zinc-600">
               Three contracts, zero external dependencies in the part that matters. Anyone can call
-              them directly — the app is one client, not the thing itself.
+              them directly - the app is one client, not the thing itself.
             </p>
           </div>
         </Reveal>
@@ -134,7 +133,7 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      {/* Contracts trust strip — a bounded card, not a full-bleed section */}
+      {/* Contracts trust strip - a bounded card, not a full-bleed section */}
       <section id="contracts" data-bg="#fafaf9" className="mx-auto w-full max-w-5xl px-6 py-20 sm:py-24">
         <Reveal>
           <span className="text-[13px] font-medium uppercase tracking-[0.08em] text-zinc-500">
@@ -159,7 +158,7 @@ export default function Landing() {
         </Reveal>
       </section>
 
-      {/* Closing CTA — dark zone again, and the footer continues it so the
+      {/* Closing CTA - dark zone again, and the footer continues it so the
           page doesn't flash back to light right before the very end. */}
       <section data-bg={DARK_ZONE} className="mx-auto w-full max-w-5xl px-6 py-24 text-center sm:py-32">
         <Reveal className="flex flex-col items-center gap-6">

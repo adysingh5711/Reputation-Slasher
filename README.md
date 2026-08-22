@@ -5,6 +5,18 @@ A staked, disputable, decaying reputation **protocol** for [ERC-8004](https://gi
 **Live app:** https://reputation-slasher.vercel.app
 **Repo:** https://github.com/adysingh5711/Reputation-Slasher
 
+## Quick start (just use the app, no reading required)
+
+1. Open https://reputation-slasher.vercel.app/app
+2. Get free test MON from https://faucet.monad.xyz/ (needs a wallet address - see step 3 first if you don't have one).
+3. Click **Connect wallet** (MetaMask or similar). If it asks to add a network, use RPC `https://testnet-rpc.monad.xyz`, chain ID `10143`, symbol `MON`.
+4. Click **Register agent** - approve the transaction. This is a real on-chain transaction, watch it confirm.
+5. Click **Post fake 5-star review (free)** - this is the attack the whole project responds to; watch the naive score jump to 100 for free.
+6. Click **Submit staked fake review**, then **Dispute**, then **Resolve dispute** - watch the fake reviewer's stake get slashed.
+7. Scroll to "Recent on-chain activity" to see the same events, permanently, from any browser.
+
+Want to understand *why* any of that matters, or verify each step independently on-chain? Keep reading below. Nothing past this point is required just to use the app.
+
 ## New to AI agents or crypto? Start here
 
 This sits at the intersection of two things that might both be unfamiliar, so here's the two-minute version before anything else.
@@ -109,7 +121,7 @@ cp .env.local.example .env.local   # already points at the addresses above
 npm run dev
 ```
 
-Open http://localhost:3000 (or the live app), connect a Monad Testnet wallet (add the network manually if your wallet doesn't have it: RPC `https://testnet-rpc.monad.xyz`, chain ID `10143`, symbol `MON`) funded with test MON from the faucet at https://testnet.monad.xyz/.
+Open http://localhost:3000 (or the live app), connect a Monad Testnet wallet (add the network manually if your wallet doesn't have it: RPC `https://testnet-rpc.monad.xyz`, chain ID `10143`, symbol `MON`) funded with test MON from the faucet at https://faucet.monad.xyz/.
 
 ### Step-by-step walkthrough (with independent verification for each step)
 

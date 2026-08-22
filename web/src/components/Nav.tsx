@@ -27,13 +27,12 @@ export function Nav() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 flex justify-center px-3">
-      {/* One element morphs between two states — no bounding box at all until scrolled */}
+      {/* One element morphs between two states - no bounding box at all until scrolled */}
       <div
-        className={`flex w-full items-center justify-between transition-[margin,max-width,border-radius,border-color,background-color,padding,box-shadow,backdrop-filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          scrolled
+        className={`flex w-full items-center justify-between transition-[margin,max-width,border-radius,border-color,background-color,padding,box-shadow,backdrop-filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${scrolled
             ? "mt-3 max-w-2xl rounded-full border border-black/[0.06] bg-white/70 px-2 py-1.5 shadow-[0_8px_30px_rgba(40,30,60,0.1)] backdrop-blur-2xl"
             : "mt-5 max-w-5xl rounded-none border border-transparent bg-transparent px-3 py-3"
-        }`}
+          }`}
       >
         <span className="pl-2 text-sm font-semibold tracking-tight">Reputation Slasher</span>
 
