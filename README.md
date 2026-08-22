@@ -5,6 +5,32 @@ A staked, disputable, decaying reputation **protocol** for [ERC-8004](https://gi
 **Live app:** https://reputation-slasher.vercel.app
 **Repo:** https://github.com/adysingh5711/Reputation-Slasher
 
+## New to AI agents or crypto? Start here
+
+This sits at the intersection of two things that might both be unfamiliar, so here's the two-minute version before anything else.
+
+**What's an "AI agent," and why would it need an identity on a blockchain?**
+An AI agent is software that acts on its own — books things, pays for things, negotiates with other agents — without a human clicking every button. As more of these start transacting with each other and with people, something needs to answer two questions before anyone trusts one: *which agent, exactly, is this?* and *has it done good work before?* ERC-8004 is a draft internet standard that answers the first question (an on-chain "ID card" for an agent) and attempts the second (a public place to leave and read feedback about it — like a rating).
+
+**Some blockchain basics, one line each:**
+- A **blockchain** is a shared, public record book that anyone can add to (for a small fee) and nobody can secretly edit afterward.
+- A **smart contract** is a small program stored on that record book. It's a fixed set of rules that runs the same way for everyone — there's no owner who can quietly change it later, which is why "the rules are the rules" here in a way a normal app can't promise.
+- A **wallet** is your key into that record book: an address plus a way to sign actions, roughly like an email address plus a password.
+- **Monad** is the specific blockchain this runs on; **MON** is its currency, the same way ETH is Ethereum's.
+- A **testnet** is a free practice copy of a blockchain, where the currency is worthless on purpose so people can build and break things without risking real money. Everything here runs on Monad's testnet.
+- **Gas** is the small fee — paid in MON here — that every on-chain action costs. Pennies' worth on a testnet, since the MON itself is free from a faucet.
+
+**What's actually broken, in plain English?**
+Imagine online reviews where anyone can post a glowing 5-star review for a product they've never touched, for a fraction of a cent, with no way to ever undo it. That's the current state of ERC-8004's reputation system: a research paper (linked below) found that a single crafted entry can move any AI agent's public score to any number you want, for about half a cent, with zero requirement that you ever actually used the agent. That's the specific bug this project targets.
+
+**So what do "staking" and "slashing" mean?**
+- **Staking** means putting down a small refundable deposit before you're allowed to post a review — like a $20 deposit that comes back once nobody disputes what you said.
+- **Slashing** means losing that deposit because you got caught lying — someone challenged your review, proved you never actually interacted with the agent, and your deposit goes to them instead of back to you.
+
+**What this project actually adds, in one sentence:** a second reputation number, sitting next to ERC-8004's original free-for-all one, where posting a fake review costs a real deposit instead of nothing, and getting caught costs that deposit for good.
+
+With that in place, the rest of this README should read normally.
+
 ## What this is
 
 Three permissionless smart contracts, not just a UI:
@@ -36,19 +62,19 @@ What's still missing before any of that is production-ready: real receipt-based 
 
 [arXiv 2606.26028](https://arxiv.org/abs/2606.26028) ("Can Trustless Agents Be Trusted? An Empirical Study of the ERC-8004 Decentralized AI Agent Ecosystem") audited every live ERC-8004 registration through May 2026 and found:
 
-- Top 1% of wallets control 58.5% of registrations on Ethereum (Gini 0.733).
-- A single crafted feedback entry can move any agent's reputation score to any target value, because the Reputation Registry aggregates by plain arithmetic mean with zero breakdown point — median cost to do this: **$0.0027 on Base**.
-- 59-91% of reviewer wallets show coordinated Sybil behavior.
+- Top 1% of wallets control 58.5% of registrations on Ethereum (Gini 0.733) — registration is concentrated in very few hands, not evenly spread out.
+- A single crafted feedback entry can move any agent's reputation score to any target value. Why: the Reputation Registry averages every review it's ever received with a plain arithmetic mean, and a plain mean has "zero breakdown point" — a fancy way of saying even one extreme fake entry can drag the whole average wherever you want, since nothing caps how much influence a single review can have. Median cost to do this: **$0.0027 on Base** (that's a third of a cent).
+- 59-91% of reviewer wallets show coordinated Sybil behavior — "Sybil" means one person quietly controlling many wallets and using them to look like many independent reviewers agreeing with each other, when it's really just one actor talking to itself.
 
 The base ERC-8004 spec has no cost to lie, no link between feedback and a real interaction, and no on-chain consequence for being caught. `StakedReputation.sol` fixes exactly those three gaps, layered on top of the standard registries rather than replacing them.
 
 ## The mechanism
 
-- **Bond a stake to review.** `submitFeedback` requires MON collateral; the entry sits `Pending` during a challenge window instead of landing immediately.
-- **Bind feedback to a real interaction.** Only the agent's own owner can `attestInteraction` for a client address — a fake reviewer cannot manufacture this, because the real agent operator won't attest to something that never happened. This is the deterministic ground truth a dispute is checked against (a stand-in for verifying an x402 payment receipt).
-- **Dispute is a hard existence check, not a vote.** Anyone can bond a counter-stake to challenge a `Pending` entry; `resolveDispute` checks `attestInteraction` and slashes whichever side was wrong — no subjective judgment.
-- **Slashing discounts future influence.** A caught liar's `reviewerCredibility` halves, which is the weight of all their future reviews in the aggregate — not just this one entry killed.
-- **Decay is lazy.** Each agent's score is stored as `(score, lastUpdate)` and decayed at read time in a `view` function (`getDecayedScore`) — no keeper, no cron, no gas spent unless someone reads it.
+- **Bond a stake to review.** Posting feedback (`submitFeedback`) requires putting down a deposit in MON. The entry sits `Pending` (visible, but not yet counted) for a 10-minute challenge window instead of landing immediately.
+- **Bind feedback to a real interaction.** Only the agent's own owner can `attestInteraction`, marking "yes, this specific address really did interact with my agent." A fake reviewer cannot manufacture that record, because the real agent operator won't vouch for an interaction that never happened. This attested record is the deterministic ground truth any dispute gets checked against (standing in for verifying a real payment receipt — see below).
+- **A dispute is a hard existence check, not a vote.** Anyone can bond a matching deposit to challenge a `Pending` entry within its window. Resolving it (`resolveDispute`) just checks: does an attestation exist for this reviewer? Whoever's wrong loses their deposit — no subjective judgment call, no jury.
+- **Getting slashed once makes you quieter forever, not just wrong once.** A caught liar's `reviewerCredibility` — the weight their reviews carry in the average — halves. Every future review from that address now counts for less, not just the one that got caught.
+- **The score fades over time on its own.** Instead of running a background job to age out old reviews, each agent's score is just stored as "(value, when it was last updated)," and a read-only function (`getDecayedScore`) computes what it should be *right now* on demand — old reviews quietly matter less the longer nobody adds a new one, with zero extra cost unless someone actually asks.
 
 See `contracts/src/StakedReputation.sol` for the full implementation and `contracts/test/StakedReputation.t.sol` for the happy-path and attack-and-slash tests.
 
