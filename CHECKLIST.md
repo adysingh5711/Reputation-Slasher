@@ -16,6 +16,6 @@ Tracking implementation of `plan.md` §4 Tier 0 scope. Checked off as each step 
 - [x] Contracts verified on Monad explorer (Monadscan + MonadVision, all 3 contracts)
 - [x] Frontend scaffolded (Next.js + wagmi), wired to contracts via env vars
 - [x] Frontend flow: register agent → stake feedback → replay fake review → dispute → slash → decayed score display
-- [x] Frontend publicly hosted: https://web-psi-beige-flumoony96.vercel.app (temporary Vercel deploy — needs claiming, see note to user)
+- [x] Frontend publicly hosted: https://reputation-slasher.vercel.app (permanent, under logged-in Vercel account)
 - [x] README: live URL, contract addresses, chain ID/RPC, reproduction steps, arXiv-grounded mechanism explanation
 - [x] `.monskills` metadata file
