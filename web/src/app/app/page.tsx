@@ -22,7 +22,7 @@ const stakedAbi = stakedAbiJson as Abi;
 // Two colors do the work here, matching the landing page's palette: the
 // accent purple for a good/normal outcome, and one muted red reserved for
 // the single genuinely bad outcome. Pending/Disputed are just neutral
-// "in progress" states — they don't need their own hue.
+// "in progress" states - they don't need their own hue.
 const STATUS_LABELS = ["Pending", "Finalized", "Disputed", "Slashed"] as const;
 const STATUS_PILL: Record<string, string> = {
   Pending: "bg-zinc-100 text-zinc-600 border-zinc-200",
@@ -31,10 +31,10 @@ const STATUS_PILL: Record<string, string> = {
   Slashed: "bg-red-50 text-red-600 border-red-200",
 };
 const STATUS_HINT: Record<string, string> = {
-  Pending: "Visible, not yet counted — sits in its challenge window.",
-  Finalized: "Window closed unchallenged — now part of the decaying score.",
-  Disputed: "Someone bonded a counter-stake — awaiting resolution.",
-  Slashed: "Caught lying — stake moved to the disputer, credibility halved.",
+  Pending: "Visible, not yet counted - sits in its challenge window.",
+  Finalized: "Window closed unchallenged - now part of the decaying score.",
+  Disputed: "Someone bonded a counter-stake - awaiting resolution.",
+  Slashed: "Caught lying - stake moved to the disputer, credibility halved.",
 };
 
 function formatDuration(totalSeconds: number) {
@@ -89,7 +89,7 @@ function describeEvent(item: ChainActivityItem): string {
     case "FeedbackDisputed":
       return `#${a.feedbackId} disputed by ${shortAddr(a.disputer)}`;
     case "DisputeResolved":
-      return `#${a.feedbackId} resolved — reviewer ${a.reviewerWasHonest === "true" ? "vindicated" : "slashed"}`;
+      return `#${a.feedbackId} resolved - reviewer ${a.reviewerWasHonest === "true" ? "vindicated" : "slashed"}`;
     default:
       return item.event;
   }
@@ -182,7 +182,7 @@ export default function Home() {
           }
           setChainActivity(grouped);
         })
-        .catch(() => {});
+        .catch(() => { });
     };
     load();
     const t = setInterval(load, 20_000);
@@ -392,7 +392,7 @@ export default function Home() {
               Reputation Slasher
             </h1>
             <p className="text-sm text-zinc-600">
-              A staked, disputable, decaying reputation layer for ERC-8004 — live on Monad Testnet.
+              A staked, disputable, decaying reputation layer for ERC-8004 - live on Monad Testnet.
             </p>
           </div>
           {isConnected ? (
@@ -428,7 +428,7 @@ export default function Home() {
                 />
                 <Hint>
                   Off-chain metadata pointer the ERC-8004 spec expects. Never read on-chain by this
-                  contract — any string works, the prefilled demo value is fine as-is.
+                  contract - any string works, the prefilled demo value is fine as-is.
                 </Hint>
               </div>
               <button
@@ -466,7 +466,7 @@ export default function Home() {
           <Step n={2}>
             <h2 className="text-lg font-medium">Replay the attack (naive ReputationRegistry)</h2>
             <p className="mt-1 text-sm text-zinc-600">
-              Anyone can post a signed score with zero stake and zero real interaction — the ERC-8004
+              Anyone can post a signed score with zero stake and zero real interaction - the ERC-8004
               vulnerability documented in arXiv 2606.26028 (median attack cost $0.0027 on Base).
             </p>
             <button
@@ -476,7 +476,7 @@ export default function Home() {
             >
               Post fake 5-star review (free)
             </button>
-            <Hint>Calls giveFeedback directly — no stake, no attestation, no real interaction required.</Hint>
+            <Hint>Calls giveFeedback directly - no stake, no attestation, no real interaction required.</Hint>
             {naiveSummary && (
               <p className="mt-3 text-sm text-zinc-700">
                 Naive mean: <span className="font-mono text-red-600">{naiveSummary.mean.toString()}</span> over{" "}
@@ -489,7 +489,7 @@ export default function Home() {
             <h2 className="text-lg font-medium">The fix: stake, dispute, slash</h2>
             <p className="mt-1 text-sm text-zinc-600">
               A reviewer bonds {minStake ? formatEther(minStake) : "…"} MON to post feedback. It sits Pending
-              during a challenge window. Only the agent owner can attest a real interaction happened —
+              during a challenge window. Only the agent owner can attest a real interaction happened -
               a fake reviewer can&apos;t manufacture that, so a dispute against them is a deterministic slash.
             </p>
 
@@ -517,7 +517,7 @@ export default function Home() {
               </button>
             </div>
             <Hint>
-              Score is 0–100. Only works from the wallet that owns this agent — attest first, or the
+              Score is 0–100. Only works from the wallet that owns this agent - attest first, or the
               staked review below has nothing to be checked against. Stake is refunded if nobody
               disputes it before the challenge window ends.
             </Hint>
@@ -578,13 +578,14 @@ export default function Home() {
               </p>
             )}
             {decayedScore !== null && (
-              <Hint>Recomputed on every read — halves every 7 days since the score was last updated, no keeper needed.</Hint>
+              <Hint>Recomputed on every read - halves every 7 days since the score was last updated, no keeper needed.</Hint>
             )}
           </Step>
 
           <Step n={4}>
             <h2 className="text-sm font-medium text-zinc-700">Your session</h2>
             <ul className="mt-2 space-y-1 text-xs text-zinc-500">
+              {log.length === 0 && <li>No activity yet - actions "you" take above will show up here.</li>}
               {log.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}
@@ -605,7 +606,7 @@ export default function Home() {
             <h2 className="text-lg font-medium">Recent on-chain activity</h2>
             <p className="mt-1 text-sm text-zinc-600">
               Backed by an Envio HyperIndex indexer watching all three contracts since
-              deployment — not this browser&apos;s local state, and not limited to the last few
+              deployment - not this browser&apos;s local state, and not limited to the last few
               minutes. Anyone who opens this page sees the same full history.
             </p>
             {chainActivity ? (
