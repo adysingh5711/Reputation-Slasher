@@ -150,6 +150,7 @@ export default function Home() {
 
   const [agentId, setAgentId] = useState<bigint | null>(null);
   const [agentOwner, setAgentOwner] = useState<Address | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
   const [agentUri, setAgentUri] = useState("ipfs://demo-agent-card");
   const [naiveSummary, setNaiveSummary] = useState<{ count: bigint; mean: bigint } | null>(null);
   const [decayedScore, setDecayedScore] = useState<bigint | null>(null);
@@ -210,12 +211,24 @@ export default function Home() {
 
   async function refreshAgent(id: bigint) {
     if (!publicClient) return;
-    const owner = (await publicClient.readContract({
-      address: IDENTITY_REGISTRY_ADDRESS,
-      abi: identityAbi,
-      functionName: "ownerOf",
-      args: [id],
-    })) as Address;
+    let owner: Address;
+    try {
+      owner = (await publicClient.readContract({
+        address: IDENTITY_REGISTRY_ADDRESS,
+        abi: identityAbi,
+        functionName: "ownerOf",
+        args: [id],
+      })) as Address;
+    } catch {
+      // ownerOf reverts for a nonexistent agent - clear stale state instead of
+      // silently keeping whichever agent's data loaded last.
+      setAgentOwner(null);
+      setNaiveSummary(null);
+      setDecayedScore(null);
+      setAgentError(`No agent registered with ID ${id}`);
+      return;
+    }
+    setAgentError(null);
     setAgentOwner(owner);
 
     const [count, mean] = (await publicClient.readContract({
@@ -260,7 +273,15 @@ export default function Home() {
   async function run(label: string, fn: () => Promise<`0x${string}`>) {
     setBusy(label);
     try {
-      const hash = await fn();
+      // A wallet extension can hang forever on a request (seen in practice with
+      // conflicting wallet extensions fighting over window.ethereum) - without a
+      // timeout, `busy` never clears and every button on the page stays disabled.
+      const hash = await Promise.race([
+        fn(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Wallet did not respond in 60s - check for other wallet extensions and try again")), 60_000),
+        ),
+      ]);
       setLastTx(hash);
       pushLog(`${label} → ${hash.slice(0, 10)}…`);
       await publicClient?.waitForTransactionReceipt({ hash });
@@ -443,6 +464,10 @@ export default function Home() {
                   value={agentId?.toString() ?? ""}
                   onChange={(e) => {
                     const v = e.target.value.trim();
+                    setAgentOwner(null);
+                    setNaiveSummary(null);
+                    setDecayedScore(null);
+                    setAgentError(null);
                     if (v === "") return setAgentId(null);
                     try {
                       const id = BigInt(v);
@@ -456,7 +481,10 @@ export default function Home() {
                 <Hint>Already have one? Paste its ID to reuse it.</Hint>
               </div>
             </div>
-            {agentId !== null && (
+            {agentId !== null && agentError && (
+              <p className="mt-3 text-xs text-red-600">{agentError}</p>
+            )}
+            {agentId !== null && !agentError && (
               <p className="mt-3 text-xs text-zinc-500">
                 Agent #{agentId.toString()} · owner {agentOwner ?? "…"}
               </p>
@@ -585,7 +613,7 @@ export default function Home() {
           <Step n={4}>
             <h2 className="text-sm font-medium text-zinc-700">Your session</h2>
             <ul className="mt-2 space-y-1 text-xs text-zinc-500">
-              {log.length === 0 && <li>No activity yet - actions "you" take above will show up here.</li>}
+              {log.length === 0 && <li>No activity yet - actions you take above will show up here.</li>}
               {log.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}
