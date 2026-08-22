@@ -17,5 +17,5 @@ Tracking implementation of `plan.md` §4 Tier 0 scope. Checked off as each step 
 - [x] Frontend scaffolded (Next.js + wagmi), wired to contracts via env vars
 - [x] Frontend flow: register agent → stake feedback → replay fake review → dispute → slash → decayed score display
 - [x] Frontend publicly hosted: https://web-psi-beige-flumoony96.vercel.app (temporary Vercel deploy — needs claiming, see note to user)
-- [ ] README: live URL, contract addresses, chain ID/RPC, reproduction steps, arXiv-grounded mechanism explanation
-- [ ] `.monskills` metadata file
+- [x] README: live URL, contract addresses, chain ID/RPC, reproduction steps, arXiv-grounded mechanism explanation
+- [x] `.monskills` metadata file
